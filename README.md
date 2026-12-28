@@ -1,0 +1,63 @@
+<div align="center">
+<img src="images/logo.svg" width="96" alt="DuckyProbe logo">
+
+# DuckyProbe
+
+An AI that looks for security weaknesses in your own website.
+
+**[Download duckyprobe.zip](https://github.com/BananaSpaGetti/duckyprobe/releases/latest/download/duckyprobe.zip)** · [How to start](#quick-start) · [How it works](#how-it-works) · [Before you use it](#before-you-use-it)
+</div>
+
+![Findings page: how serious, where, and the proof](images/findings.png)
+
+## You need
+
+- Windows 10/11 and [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+- About 25 GB of free disk space
+- An AI key from the person who told you about DuckyProbe (it does not work without one)
+
+## Quick start
+
+![Four steps: start, password and key, link, results](images/steps.png)
+
+The first start builds the program from source and takes 15-40 minutes. You can close the window; opening `1-start.cmd` again continues.
+
+For your first test, just press Enter when it asks for a link. It then tests a practice shop that runs on your own PC.
+
+If Windows warns you about a `.cmd` file, open it in Notepad first. They are all plain text.
+
+## How it works
+
+![DuckyProbe runs on your PC, asks the AI model for the next step and tests only the site you named](images/how.png)
+
+A command that names any other host is refused, and the test goes on. Nothing outside your site is contacted unless you approve it on the results page.
+
+## What you get
+
+The pictures on this page show built-in sample data, not a real site.
+
+| | |
+| --- | --- |
+| ![Dashboard](images/dashboard.png) | ![Live session](images/sessions.png) |
+| **Dashboard:** running tests and the newest findings | **Sessions:** follow what the AI does, and talk to it |
+| ![Exploration graph](images/graph.png) | ![Report](images/report.png) |
+| **Graph:** how one discovery led to the next | **Report:** a summary to copy and share |
+
+## Before you use it
+
+- **Only test your own site, or one whose owner has given you written permission.** Attacking other people's sites is illegal, and the IP address they see is yours.
+- Everything the AI reads is sent to the key owner's PC and stored there, including site names, pages and any passwords found during a test. Use test accounts, not real passwords.
+- One run may not find everything. No findings does not mean the site is safe.
+- `README.txt` has more details and how to uninstall.
+
+## Source and licence
+
+DuckyProbe is a modified version (2026) of [ARTEX v0.7.2](https://github.com/BaaRai/ARTEX) by Autumn-27, BaaRai and contributors, under [AGPL-3.0](LICENSE). The full source is in `source/duckyprobe-src.zip`, and its README lists what was changed.
+
+| File | What it is for |
+| --- | --- |
+| `1-start.cmd` to `4-key.cmd` | Start, test a site, stop, change the key |
+| `duckyprobe.ps1` | The script behind the four files above |
+| `compose.yml`, `box/` | The Docker box and its network rules |
+| `lab/` | The practice shop |
+| `source/` | Full source code and its checksum |

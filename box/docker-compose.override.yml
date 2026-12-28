@@ -1,0 +1,5 @@
+services:
+  artex:
+    environment:
+      ARTEX_GATE_CONSTANT_N: "100"
+      ARTEX_SWEEP_LOOP_N: "200"

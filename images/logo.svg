@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>DuckyProbe logo</title>
+  <path d="M352 366l84 84" stroke="#6b7280" stroke-width="46" stroke-linecap="round" fill="none"/>
+  <circle cx="222" cy="232" r="184" fill="none" stroke="#6b7280" stroke-width="30"/>
+  <path d="M88 258c26 16 58 18 86 4-22-22-34-46-34-74 0-46 36-82 82-82s82 36 82 82c0 24-10 44-26 60 34 14 56 40 56 70 0 34-42 58-110 58-82 0-132-46-136-118z" fill="#facc15"/>
+  <path d="M302 172c26-8 52-4 70 10-12 24-40 36-72 30z" fill="#f97316"/>
+  <circle cx="250" cy="170" r="14" fill="#1f2937"/>
+  <path d="M170 294c24 28 68 34 104 14" stroke="#ca8a04" stroke-width="14" stroke-linecap="round" fill="none"/>
+</svg>

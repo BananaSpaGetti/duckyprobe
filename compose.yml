@@ -1,0 +1,52 @@
+name: ${KIT_NAME:-duckyprobe}
+
+services:
+  engine:
+    image: docker:29.10.2-dind@sha256:2e5afaf0dca61bfd7da2939d4d446772b9fdcd2f9da0d18a4613d4a454dfb30c
+    privileged: true
+    entrypoint: ["sh", "/box/engine.sh"]
+    working_dir: /opt/artex
+    environment:
+      DOCKER_TLS_CERTDIR: ""
+      MODEL_URL: "${MODEL_URL:-https://api.bananaspagetti.dev/v1}"
+      MODEL_PORT: "${MODEL_PORT:-}"
+      SHOP_V4: 172.31.79.10
+      INTERNET: "on"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${PANEL_PORT:-8790}:8787"
+    volumes:
+      - ./box:/box:ro
+      - ./source:/src:ro
+      - engine:/var/lib/docker
+      - app:/opt/artex
+    networks:
+      lab:
+        ipv4_address: 172.31.79.2
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: "no"
+
+  shop:
+    build: ./lab
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      lab:
+        ipv4_address: 172.31.79.10
+    restart: "no"
+
+networks:
+  lab:
+    ipam:
+      config:
+        - subnet: 172.31.79.0/24
+
+volumes:
+  engine:
+  app:
