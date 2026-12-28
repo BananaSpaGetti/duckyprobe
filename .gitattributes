@@ -7,3 +7,4 @@ SHA256SUMS text eol=lf
 *.zip binary
 *.png binary
 README.txt text eol=crlf
+.github export-ignore

@@ -20,7 +20,9 @@ An AI that looks for security weaknesses in your own website.
 
 ![Four steps: start, password and key, link, results](images/steps.png)
 
-The first start builds the program from source and takes 15-40 minutes. You can close the window; opening `1-start.cmd` again continues.
+The first start downloads about 2 GB. If that is not possible, it builds the program from source instead, which takes 15-40 minutes. You can close the window; opening `1-start.cmd` again continues.
+
+To update, unzip the new version over the old folder and open `1-start.cmd`. Your tests and findings stay.
 
 For your first test, just press Enter when it asks for a link. It then tests a practice shop that runs on your own PC.
 

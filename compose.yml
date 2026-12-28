@@ -32,6 +32,7 @@ services:
     restart: "no"
 
   shop:
+    image: ${SHOP_IMAGE:-ghcr.io/bananaspagetti/duckyprobe-shop:v2}
     build: ./lab
     read_only: true
     cap_drop: [ALL]

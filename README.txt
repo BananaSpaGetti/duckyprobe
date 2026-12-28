@@ -11,12 +11,13 @@ You need
 
 How to use it
 1. Unzip, then double-click 1-start.cmd
-   The first run takes 15-40 minutes. Then choose your own password and paste the key.
+   The first run downloads about 2 GB and unpacks it. If the download is not possible, it builds the program from source, which takes 15-40 minutes. Then choose your own password and paste the key.
 2. Double-click 2-test.cmd and enter the link of the site.
    First try: just press Enter to test a practice shop on your own PC.
 3. See the results at http://127.0.0.1:8790 (sign in with your password)
 4. To stop: 3-stop.cmd
    To change the key: 4-key.cmd
+5. To update: unzip the new version over this folder, then double-click 1-start.cmd. Your tests and findings stay.
 
 Before you use it
 - Only test your own site, or one whose owner has given you written permission. Attacking other people's sites is illegal, and the IP address they see is yours.

@@ -1,0 +1,52 @@
+name: Ready-made images
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Image tag, for example v2
+        required: true
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - { name: duckyprobe, file: Dockerfile }
+          - { name: duckyprobe-runner, file: Dockerfile.runner }
+          - { name: duckyprobe-worker, file: Dockerfile.worker }
+          - { name: duckyprobe-egress-proxy, file: Dockerfile.egress-proxy }
+          - { name: duckyprobe-shop, file: shop }
+    env:
+      NAME: ${{ matrix.name }}
+      FILE: ${{ matrix.file }}
+      TAG: ${{ inputs.tag }}
+      TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      ACTOR: ${{ github.actor }}
+      REPO: ${{ github.server_url }}/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check and unpack the source
+        run: |
+          (cd source && sha256sum -c SHA256SUMS)
+          unzip -q source/duckyprobe-src.zip -d "$RUNNER_TEMP"
+      - name: Build and publish
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+$ ]]
+          printf '%s' "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          image="ghcr.io/bananaspagetti/$NAME:$TAG"
+          if [ "$FILE" = shop ]; then set -- lab; else set -- -f "$RUNNER_TEMP/duckyprobe/$FILE" "$RUNNER_TEMP/duckyprobe"; fi
+          docker buildx build --platform linux/amd64 --provenance=false --push --metadata-file meta.json \
+            --build-arg ARTEX_VERSION=v0.7.2 \
+            --label "org.opencontainers.image.source=$REPO" --label org.opencontainers.image.licenses=AGPL-3.0-only \
+            -t "$image" "$@"
+          echo "$image@$(jq -r '."containerimage.digest"' meta.json)" | tee -a "$GITHUB_STEP_SUMMARY"

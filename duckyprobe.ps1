@@ -95,16 +95,17 @@ function Start-Box {
   if (-not $mine -and (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue)) { throw "Port $port is used by another program. Create port.txt in this folder with another number, for example 8795, then try again." }
   Assert-Ok (Invoke-Docker compose -f $compose up -d)
   for ($i = 0; $i -lt 90 -and -not (Invoke-Box docker info).Ok; $i++) { Start-Sleep 1 }
-  if ((Invoke-Box test -f /opt/artex/.installed).Ok) {
+  if ((Invoke-Box sh /box/ready.sh).Ok) {
     Assert-Ok (Invoke-Box docker compose up -d --no-build)
   } else {
-    Write-Host 'First run: building the program from source, 15-40 minutes. You can close this window; opening it again continues.'
+    if ((Invoke-Box test -f /opt/artex/.installed).Ok) { Write-Host 'Updating DuckyProbe. Your tests and findings stay.' } else { Write-Host 'First run: installing the program.' }
+    Write-Host 'About 2 GB to download, then a minute of unpacking. You can close this window; opening it again continues.'
     $log = Join-Path $PSScriptRoot 'install.log'
     $ErrorActionPreference = 'Continue'
     $null | & docker compose -f $compose exec -T engine sh /box/install.sh 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $log | ForEach-Object { if ($_ -match '^#\d+ \[(.+?)\]') { Write-Host "  $($Matches[1])" } }
     $code = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
-    if ($code -ne 0) { throw "The build failed. Send this file to the person who gave you the kit: $log" }
+    if ($code -ne 0) { throw "The installation failed. Send this file to the person who gave you the kit: $log" }
   }
 }
 
