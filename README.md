@@ -60,6 +60,37 @@ One of the changes, in full: a command aimed outside the target is refused at on
 
 ![Code of target_wait.go](images/code.png)
 
+<details>
+<summary>Copy this code</summary>
+
+```go
+package intercept
+
+import (
+	"os"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const TargetNoWaitReason = "this call does not wait for approvals; the request stays open"
+
+const (
+	taskTargetWaitEnv        = "DUCKYPROBE_TARGET_WAIT_SECONDS"
+	maxTaskTargetWaitSeconds = 3600
+)
+
+func TaskTargetWaitBound() time.Duration {
+	n, err := strconv.Atoi(strings.TrimSpace(os.Getenv(taskTargetWaitEnv)))
+	if err != nil || n <= 0 {
+		return 0
+	}
+	return time.Duration(min(n, maxTaskTargetWaitSeconds)) * time.Second
+}
+```
+
+</details>
+
 | File | What it is for |
 | --- | --- |
 | `1-start.cmd` to `4-key.cmd` | Start, test a site, stop, change the key |
