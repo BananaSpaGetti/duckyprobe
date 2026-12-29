@@ -13,6 +13,13 @@ $env:PANEL_PORT = $port
 $base = "http://127.0.0.1:$port"
 $modelUrl = if ($env:MODEL_URL) { $env:MODEL_URL } else { 'https://api.bananaspagetti.dev/v1' }
 $modelUrlHere = $modelUrl.Replace('host.docker.internal', '127.0.0.1')
+$mayRefuse = ' (may refuse security testing, see README)'
+$services = @(
+  @{ Name = 'OpenRouter'; Provider = 'openai'; Url = 'https://openrouter.ai/api/v1'; Note = ' (one key for many models, such as Qwen, DeepSeek, GLM, Kimi, MiniMax)' }
+  @{ Name = 'OpenAI'; Provider = 'openai-responses'; Url = 'https://api.openai.com/v1'; Note = $mayRefuse }
+  @{ Name = 'Anthropic'; Provider = 'anthropic'; Url = 'https://api.anthropic.com'; Note = $mayRefuse }
+  @{ Name = 'Google Gemini'; Provider = 'openai'; Url = 'https://generativelanguage.googleapis.com/v1beta/openai'; Note = $mayRefuse }
+)
 
 function Invoke-Docker { $ErrorActionPreference = 'Continue'; $out = $null | & docker @args 2>&1 | ForEach-Object { "$_" }; return @{ Ok = ($LASTEXITCODE -eq 0); Out = $out } }
 function Invoke-Box { return Invoke-Docker compose -f $compose exec -T engine @args }
@@ -56,7 +63,7 @@ function Get-Login {
 
 function Read-Key {
   while ($true) {
-    $key = "$(Read-Secret 'Paste your AI key (nothing shows while you paste)')".Trim()
+    $key = "$(Read-Secret 'Paste your AI key (it shows as stars)')".Trim()
     if (-not $key) { throw 'No key entered' }
     try {
       $body = @{ model = 'local-main'; max_tokens = 16; messages = @(@{ role = 'user'; content = 'hi' }) } | ConvertTo-Json -Depth 5 -Compress
@@ -72,12 +79,147 @@ function Read-Key {
   }
 }
 
-function Save-Key([string]$Token, [string]$Key) {
-  Invoke-Api POST '/api/llm' @{ provider = 'openai'; model = 'local-main'; base_url = $modelUrl; api_key = $Key; context_window_k = 120 } $Token | Out-Null
+function Read-Choice([string]$Prompt, [int]$Max) {
+  while ($true) {
+    $n = "$(Read-Line $Prompt)".Trim()
+    if ($n -match '^[1-9]$' -and [int]$n -le $Max) { return [int]$n }
+    Write-Host "Type a number from 1 to $Max."
+    if ([Console]::IsInputRedirected) { throw 'No choice made' }
+  }
+}
+
+function Test-OwnAi($Ai) {
+  $say = @{ role = 'user'; content = 'hi' }
+  $about = 'Checks that this model can use tools'
+  $schema = @{ type = 'object'; properties = @{ text = @{ type = 'string' } } }
+  $headers = @{}
+  if ($Ai.Key) { $headers.Authorization = "Bearer $($Ai.Key)" } elseif ($Ai.Local) { $headers.Authorization = 'Bearer ollama' }
+  $wait = 180
+  if ($Ai.Local) { $wait = 900 }
+  switch ($Ai.Provider) {
+    { $_ -eq 'openai' -or $_ -eq 'ollama' } { $path = '/chat/completions'; $body = @{ model = $Ai.Model; messages = @($say); tools = @(@{ type = 'function'; function = @{ name = 'note'; description = $about; parameters = $schema } }) } }
+    'openai-responses' { $path = '/responses'; $body = @{ model = $Ai.Model; input = @($say); store = $false; tools = @(@{ type = 'function'; name = 'note'; description = $about; parameters = $schema }) } }
+    'anthropic' {
+      $path = '/v1/messages'
+      $headers = @{ 'x-api-key' = $Ai.Key; 'anthropic-version' = '2023-06-01' }
+      $body = @{ model = $Ai.Model; max_tokens = 1024; messages = @($say); tools = @(@{ name = 'note'; description = $about; input_schema = $schema }) }
+    }
+  }
+  Invoke-RestMethod -Method POST -Uri ($Ai.UrlHere + $path) -Headers $headers -ContentType 'application/json' -Body ($body | ConvertTo-Json -Depth 8 -Compress) -TimeoutSec $wait -MaximumRedirection 0 -UseBasicParsing | Out-Null
+}
+
+function Read-OwnAi {
+  Write-Host ''
+  Write-Host 'Where is your key from?'
+  for ($i = 0; $i -lt $services.Count; $i++) { Write-Host "  $($i + 1) = $($services[$i].Name)$($services[$i].Note)" }
+  Write-Host "  $($services.Count + 1) = another service that works like OpenAI (you type its address)"
+  $n = Read-Choice 'Type a number' ($services.Count + 1)
+  if ($n -le $services.Count) { $ai = $services[$n - 1].Clone() } else {
+    $url = "$(Read-Line 'Address of the service, for example https://api.example.com/v1')".Trim() -replace '/+$' -replace '/chat/completions$'
+    $u = $null
+    if (-not [Uri]::TryCreate($url, [UriKind]::Absolute, [ref]$u) -or $u.Scheme -ne 'https' -or $u.UserInfo -or $u.Query -or $u.Fragment) { throw 'The address must start with https:// and must not hold a password or a key' }
+    $ai = @{ Name = $u.Host; Provider = 'openai'; Url = $url }
+  }
+  $ai.UrlHere = $ai.Url
+  $ai.NeedKey = $true
+  $ai.ContextK = 120
+  Write-Host ''
+  Write-Host "What the AI reads will be sent to $($ai.Name), and $($ai.Name) may charge you for it. It is not sent to the maker of this kit."
+  return Confirm-Ai $ai
+}
+
+function Read-LocalAi {
+  Write-Host ''
+  Write-Host 'Start the AI on this PC first: Ollama, LM Studio, llama-server or another server that works like OpenAI.'
+  $p = "$(Read-Line 'Its port (just press Enter = 11434 for Ollama; LM Studio uses 1234, llama-server 8080)')".Trim()
+  if (-not $p) { $p = '11434' }
+  if ($p -notmatch '^\d{2,5}$' -or [int]$p -gt 65535) { throw 'The port must be a number, for example 11434' }
+  $ai = @{ Name = 'the AI on this PC'; Local = $true; Provider = 'ollama'; Port = $p; Url = "http://host.docker.internal:$p/v1"; UrlHere = "http://127.0.0.1:$p/v1"; Models = @() }
+  try { $ai.Models = @((Invoke-RestMethod -Uri "$($ai.UrlHere)/models" -TimeoutSec 15 -MaximumRedirection 0 -UseBasicParsing).data | ForEach-Object { "$($_.id)" } | Where-Object { $_ }) } catch {
+    if (-not $_.Exception.Response) { throw "Nothing answers on port $p of this PC. Start the AI, then try again." }
+  }
+  $k = "$(Read-Line 'Context size you gave the model, in thousands of tokens (at least 64, just press Enter = 128)')".Trim()
+  if (-not $k) { $k = '128' }
+  if ($k -notmatch '^\d{2,4}$' -or [int]$k -lt 64) { throw 'The context size must be a number of 64 or more. With less, a test cannot finish.' }
+  $ai.ContextK = [int][Math]::Floor([int]$k * 15 / 16)
+  Write-Host ''
+  Write-Host 'What the AI reads stays on this PC.'
+  for ($i = 0; $i -lt $ai.Models.Count; $i++) { Write-Host "  $($i + 1) = $($ai.Models[$i])" }
+  return Confirm-Ai $ai
+}
+
+function Test-Context($ai) {
+  $size = 0
+  try { $size = [int]((Invoke-RestMethod -Uri "http://127.0.0.1:$($ai.Port)/api/ps" -TimeoutSec 15 -UseBasicParsing).models | Where-Object { $_.model -eq $ai.Model -or $_.name -eq "$($ai.Model):latest" } | Select-Object -First 1).context_length } catch { }
+  if ($size -le 0) { return }
+  if ($size -lt 64000) { throw "Ollama gave this model a context of only $size tokens, and a test needs at least 64000. Raise the context length in Ollama's settings, restart Ollama, then try again." }
+  $ai.ContextK = [Math]::Min($ai.ContextK, [int][Math]::Floor($size / 1000 * 15 / 16))
+}
+
+function Confirm-Ai($ai) {
+  while ($true) {
+    if (-not $ai.Model) {
+      if ($ai.Models) { $m = "$(Read-Line 'Which model? Type its number or its name')".Trim() } else { $m = "$(Read-Line 'Name of the model, exactly as the service writes it')".Trim() }
+      if (-not $m) { throw 'No model name entered' }
+      if ($ai.Models -and $m -match '^\d{1,4}$' -and [int]$m -ge 1 -and [int]$m -le $ai.Models.Count) { $m = $ai.Models[[int]$m - 1] }
+      $ai.Model = $m
+    }
+    if ($ai.NeedKey -and -not $ai.Key) {
+      $ai.Key = "$(Read-Secret 'Paste your AI key (it shows as stars)')".Trim()
+      if (-not $ai.Key) { throw 'No key entered' }
+      if ($ai.Key -notmatch '^[\x21-\x7E]+$') { throw 'This does not look like a key: it holds a space or a special character' }
+      if ($ai.Local) { $ai.Provider = 'openai' }
+    }
+    if ($ai.Local) { Write-Host 'Asking the AI for a first answer. Loading a large model can take a few minutes.' }
+    try { Test-OwnAi $ai } catch {
+      $code = 0
+      if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode }
+      $why = ''
+      try { $why = "$(@("$($_.ErrorDetails.Message)" | ConvertFrom-Json)[0].error.message)" } catch { }
+      if ($ai.Key) { $why = $why.Replace($ai.Key, '(your key)') }
+      $why = $why -replace '[\x00-\x1F\x7F-\x9F]', ' '
+      if ($why.Length -gt 300) { $why = $why.Substring(0, 300) + ' ...' }
+      if ($code -eq 429) { Write-Host "The key works at $($ai.Name), but it is busy or the account has no credit left. Check your balance there if tests do not start."; return $ai }
+      if ($code -eq 401) { if ($ai.Key) { Write-Host 'This key is wrong or switched off. Try again.' } else { Write-Host 'This AI asks for a key.' }; $ai.Key = ''; $ai.NeedKey = $true }
+      elseif ($code -eq 402) { throw "The account at $($ai.Name) has no credit left. Add credit there, then try again." }
+      elseif ($code -ge 400 -and $code -lt 500) { Write-Host "Refused by $($ai.Name) (code $code). $why"; Write-Host 'Check the model name and the key, then try again. The model must be able to use tools.'; $ai.Model = ''; $ai.Key = '' }
+      elseif ($ai.Local) { throw "The AI on this PC gave no answer (code $code). $why Look at its own window for the reason." }
+      else { throw "Could not reach $($ai.Name) (code $code). Check your internet connection and the address, then try again later." }
+      if ([Console]::IsInputRedirected -and -not ($ai.Local -and $code -eq 401)) { throw 'The key was not saved' }
+      continue
+    }
+    if ($ai.Local) { Test-Context $ai }
+    return $ai
+  }
+}
+
+function Read-Ai {
+  Write-Host ''
+  Write-Host 'Which AI do you want to use?'
+  Write-Host '  1 = an AI that runs on this PC (Ollama, LM Studio, llama-server and others)'
+  Write-Host '  2 = an online AI, with my own key'
+  Write-Host '  3 = a key from the person who gave me this kit'
+  switch (Read-Choice 'Type 1, 2 or 3' 3) {
+    1 { return Read-LocalAi }
+    2 { return Read-OwnAi }
+  }
+  return @{ Provider = 'openai'; Model = 'local-main'; Url = $modelUrl; Port = $env:MODEL_PORT; ContextK = 120; Key = (Read-Key) }
+}
+
+function Save-Key([string]$Token, $Ai) {
+  $open = 'off'
+  if ($Ai.Port) { $open = $Ai.Port }
+  Assert-Ok (Invoke-Box sh /box/local-ai.sh $open)
+  Wait-Panel | Out-Null
+  if ($Ai.Local) {
+    $seen = Invoke-Api POST '/api/llm/models' @{ provider = $Ai.Provider; base_url = $Ai.Url; api_key = $Ai.Key } $Token
+    if (-not $seen.ok) { throw "The AI answers on this PC, but the box cannot reach it: $($seen.error)" }
+  }
+  Invoke-Api POST '/api/llm' @{ provider = $Ai.Provider; model = $Ai.Model; base_url = $Ai.Url; api_key = $Ai.Key; context_window_k = $Ai.ContextK } $Token | Out-Null
   Invoke-Api POST '/api/llm/retry-policy' @{ connect = @{ attempts = 20; interval_ms = 6000 }; stream = @{ attempts = 5; interval_ms = 6000 }; intent = @{ attempts = 5; interval_ms = 20000 } } $Token | Out-Null
   Invoke-Api PUT '/api/settings' @{ traffic_capture = $true; agent_traffic_binding = $true; traffic_retention_days = 30; web_search_enabled = $false; workers = 1; task_concurrency_enabled = $true; task_concurrency_limit = 1 } $Token | Out-Null
   Assert-Ok (Invoke-Box touch /opt/artex/.keyset)
-  Write-Host 'Key saved'
+  Write-Host 'Saved'
 }
 
 function Start-Box {
@@ -123,15 +265,15 @@ switch ($Action) {
         Write-Host 'The two do not match, or the password is too short or too long (12 to 72 English characters). Try again.'
         if ([Console]::IsInputRedirected) { throw 'This password cannot be used' }
       }
-      $key = Read-Key
+      $ai = Read-Ai
       $m = (Invoke-Box docker compose logs --no-log-prefix artex).Out | Select-String 'Setup token for the /setup page: *(\S+)' | Select-Object -Last 1
       if (-not $m) { throw 'Could not find the setup token' }
       $token = (Invoke-Api POST '/api/auth/init' @{ password = $a; setup_token = $m.Matches[0].Groups[1].Value } $null).token
-      Save-Key $token $key
+      Save-Key $token $ai
     } elseif (-not (Invoke-Box test -f /opt/artex/.keyset).Ok) {
-      Write-Host 'The key is not set up yet'
+      Write-Host 'The AI is not set up yet'
       $token = Get-Login
-      Save-Key $token (Read-Key)
+      Save-Key $token (Read-Ai)
     }
     if (-not [Console]::IsInputRedirected) { Start-Process $base }
     Write-Host "Ready: $base"
@@ -140,12 +282,12 @@ switch ($Action) {
     Start-Box
     Wait-Panel | Out-Null
     $token = Get-Login
-    Save-Key $token (Read-Key)
+    Save-Key $token (Read-Ai)
   }
   'test' {
     Start-Box
     Wait-Panel | Out-Null
-    if (-not (Invoke-Box test -f /opt/artex/.keyset).Ok) { throw 'The key is not set up yet. Run 1-start.cmd first.' }
+    if (-not (Invoke-Box test -f /opt/artex/.keyset).Ok) { throw 'The AI is not set up yet. Run 1-start.cmd first.' }
     $token = Get-Login
     $url = "$(Read-Line 'Link of the site to test (just press Enter = practice shop on your own PC)')".Trim()
     $note = ''
@@ -156,7 +298,7 @@ switch ($Action) {
       if ($url -notmatch '^https?://') { $url = "https://$url" }
       $u = $null
       if (-not [Uri]::TryCreate($url, [UriKind]::Absolute, [ref]$u)) { throw 'This link is not valid' }
-      if ($u.UserInfo) { throw 'Do not put a password in the link: it would be sent to the key owner.' }
+      if ($u.UserInfo) { throw 'Do not put a password in the link: it would be sent to the AI.' }
       $h = $u.IdnHost
       if ($u.HostNameType -eq 'IPv4') {
         if ($h -match '^(0|10|127)\.|^192\.168\.|^169\.254\.|^172\.(1[6-9]|2\d|3[01])\.|^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|^(22[4-9]|2[3-5]\d)\.') { throw 'Machines on a local network cannot be tested, only sites that are open on the internet.' }
