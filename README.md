@@ -10,6 +10,11 @@ An AI that looks for security weaknesses in your own website.
 
 ![Findings page: how serious, where, and the proof](images/findings.png)
 
+## Versions
+
+- **Released (v2):** the download link above. It works only with an AI key from the person who told you about DuckyProbe.
+- **Test version:** the [`own-ai-key-test`](https://github.com/BananaSpaGetti/duckyprobe/tree/own-ai-key-test) branch. It lets you use your own AI key or an AI on your own PC. It is still being tested, so some things may not work yet.
+
 ## You need
 
 - Windows 10/11 and [Docker Desktop](https://www.docker.com/products/docker-desktop/)
