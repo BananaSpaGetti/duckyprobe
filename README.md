@@ -18,7 +18,7 @@ An AI that looks for security weaknesses in your own website.
 ## You need
 
 - Windows 10/11 and [Docker Desktop](https://www.docker.com/products/docker-desktop/)
-- About 25 GB of free disk space
+- About 10 GB of free disk space (25 GB if it has to build the program from source)
 - An AI key from the person who told you about DuckyProbe (it does not work without one)
 
 ## Quick start
