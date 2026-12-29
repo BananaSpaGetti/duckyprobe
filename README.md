@@ -65,12 +65,12 @@ A command that names any other host is refused, and the test goes on. Nothing ou
 
 ## What you get
 
-The pictures on this page show built-in sample data, not a real site.
+The pictures on this page show a real test of the practice shop that comes with DuckyProbe.
 
 | | |
 | --- | --- |
-| ![Dashboard](images/dashboard.png) | ![Live session](images/sessions.png) |
-| **Dashboard:** running tests and the newest findings | **Sessions:** follow what the AI does, and talk to it |
+| ![One finding with its explanation and proof](images/proof.png) | ![Live session](images/sessions.png) |
+| **Finding:** what is wrong, and the proof | **Sessions:** follow what the AI does, and talk to it |
 | ![Exploration graph](images/graph.png) | ![Report](images/report.png) |
 | **Graph:** how one discovery led to the next | **Report:** a summary to copy and share |
 
