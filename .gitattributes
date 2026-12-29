@@ -8,3 +8,4 @@ SHA256SUMS text eol=lf
 *.png binary
 README.txt text eol=crlf
 .github export-ignore
+box/images.txt text eol=lf
