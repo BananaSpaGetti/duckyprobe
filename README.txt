@@ -6,7 +6,7 @@ How it works
 
 You need
 - Windows 10/11 and Docker Desktop
-- About 25 GB of free disk space
+- About 10 GB of free disk space (25 GB if it has to build the program from source)
 - An AI: one on your PC, an online one with your own key, or a key from the person who told you about DuckyProbe
 
 How to use it
