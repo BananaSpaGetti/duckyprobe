@@ -198,7 +198,7 @@ function Confirm-Ai($ai) {
       $ai.Model = $m
     }
     if ($ai.NeedKey -and -not $ai.Key) {
-      $ai.Key = "$(Read-Secret 'Paste your AI key (it shows as stars)')".Trim()
+      $ai.Key = "$(Read-Secret 'Paste your API key (it shows as stars)')".Trim()
       if (-not $ai.Key) { throw 'No key entered' }
       if ($ai.Key -notmatch '^[\x21-\x7E]+$') { throw 'This does not look like a key: it holds a space or a special character' }
       if ($ai.Local) { $ai.Provider = 'openai' }
@@ -234,9 +234,9 @@ function Confirm-Ai($ai) {
 function Read-Ai {
   while ($true) {
     Write-Host ''
-    Write-Host 'Paste your AI key. It can be from Google Gemini, OpenRouter, OpenAI, Anthropic, another service, or the person who gave you this kit.'
+    Write-Host 'Paste your API key. It can be from Google Gemini, OpenRouter, OpenAI, Anthropic, another service, or the person who gave you this kit.'
     Write-Host 'No key? Just press Enter to use an AI that runs on this PC (Ollama, LM Studio and others).'
-    $key = "$(Read-Secret 'AI key (it shows as stars)')".Trim()
+    $key = "$(Read-Secret 'API key (it shows as stars)')".Trim()
     if (-not $key) { return Read-LocalAi }
     if ($key -notmatch '^[\x21-\x7E]+$') {
       Write-Host 'This does not look like a key: it holds a space or a special character. Copy it again.'

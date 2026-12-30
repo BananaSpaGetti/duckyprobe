@@ -12,8 +12,8 @@ An AI that looks for security weaknesses in your own website.
 
 ## Versions
 
-- **Released (v2.0.00):** the download link above. It works only with an AI key from the person who told you about DuckyProbe.
-- **Beta (v2.1.02):** [download it here](https://github.com/BananaSpaGetti/duckyprobe/releases/tag/v2.1.02). It lets you use your own AI key or an AI on your own PC, and it can update itself. It is still being tested, so some things may not work yet.
+- **Released (v2.0.00):** the download link above. It works only with an API key from the person who told you about DuckyProbe.
+- **Beta (v2.1.02):** [download it here](https://github.com/BananaSpaGetti/duckyprobe/releases/tag/v2.1.02). It lets you use your own API key or an AI on your own PC, and it can update itself. It is still being tested, so some things may not work yet.
 
 ## You need
 
@@ -23,7 +23,7 @@ An AI that looks for security weaknesses in your own website.
 
 ## Quick start
 
-![Four steps: start, password and AI, link, results](images/first-steps.png)
+![Four steps: start, password and AI, link, results](images/how-to-start.png)
 
 The first start downloads about 2 GB. If that is not possible, it builds the program from source instead, which takes 15-40 minutes. You can close the window; opening `1-start.cmd` again continues.
 
@@ -35,7 +35,7 @@ If Windows warns you about a `.cmd` file, open it in Notepad first. They are all
 
 ## Which AI
 
-The first start asks for one AI key and finds out by itself which service it is for. No key? Press Enter to use an AI on your own PC. `4-key.cmd` changes it later.
+The first start asks for one API key and finds out by itself which service it is for. No key? Press Enter to use an AI on your own PC. `4-key.cmd` changes it later.
 
 | | An AI on your PC | An online AI, with your own key | A key from the person who told you about DuckyProbe |
 | --- | --- | --- | --- |
