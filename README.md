@@ -37,6 +37,8 @@ An AI that looks for security weaknesses in your own website.
 
 New versions install by themselves if you leave that box ticked. You can change it later in **System Settings**. When it is off, an **Update** button appears at the top of the app as soon as a new version is out. Your tests and findings stay.
 
+Choose a light or dark look in the menu under your name, at the bottom left.
+
 Closing the window does not stop DuckyProbe: it keeps running, with an icon next to the clock. To quit, right-click that icon and choose **Quit**. To make the window's X quit instead, change it in **System Settings**. `DuckyProbe.exe --background` starts it without a window, for an AI or a script.
 
 To remove DuckyProbe, use **Installed apps** in the Windows settings. It asks whether to keep your tests.

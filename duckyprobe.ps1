@@ -6,6 +6,8 @@ trap { Write-Host "$_" -ForegroundColor Red; if (-not [Console]::IsInputRedirect
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $env:Path = 'C:\Program Files\Docker\Docker\resources\bin;' + $env:Path
 $compose = Join-Path $PSScriptRoot 'compose.yml'
+$envFile = Join-Path $PSScriptRoot '.env'
+$labNets = '172.31.79', '172.29.79', '172.27.79', '10.79.31', '10.179.31', '192.168.179', '192.168.231'
 $portFile = Join-Path $PSScriptRoot 'port.txt'
 $versionFile = Join-Path $PSScriptRoot 'version.txt'
 $updateFile = Join-Path $PSScriptRoot 'update.txt'
@@ -27,6 +29,23 @@ $services = @(
 
 function Invoke-Docker { $ErrorActionPreference = 'Continue'; $out = $null | & docker @args 2>&1 | ForEach-Object { "$_" }; return @{ Ok = ($LASTEXITCODE -eq 0); Out = $out } }
 function Invoke-Box { return Invoke-Docker compose -f $compose exec -T engine @args }
+function Get-LabNet {
+  if (Test-Path $envFile) { foreach ($l in Get-Content $envFile) { if ($l -match '^LAB_NET=([0-9.]+)$') { return $Matches[1] } } }
+  return $labNets[0]
+}
+function Set-LabNet([string]$Net) {
+  $keep = @(if (Test-Path $envFile) { Get-Content $envFile | Where-Object { $_ -notlike 'LAB_NET=*' } })
+  [IO.File]::WriteAllText($envFile, ((@($keep) + "LAB_NET=$Net") -join "`n") + "`n")
+}
+function Start-Compose {
+  $r = Invoke-Docker compose -f $compose up -d
+  foreach ($n in $labNets) {
+    if ($r.Ok -or "$($r.Out)" -notlike '*Pool overlaps*') { break }
+    Set-LabNet $n
+    $r = Invoke-Docker compose -f $compose up -d
+  }
+  return $r
+}
 function Assert-Ok($r) { if (-not $r.Ok) { throw (($r.Out | Select-Object -Last 15) -join [Environment]::NewLine) } }
 
 function Read-Secret([string]$Prompt) {
@@ -287,7 +306,7 @@ function Start-Box {
   Write-Host 'Starting the DuckyProbe box ...'
   $mine = (Invoke-Docker compose -f $compose ps -q --status running engine).Out
   if (-not $mine -and (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue)) { throw "Port $port is used by another program. Create port.txt in this folder with another number, for example 8795, then try again." }
-  Assert-Ok (Invoke-Docker compose -f $compose up -d)
+  Assert-Ok (Start-Compose)
   for ($i = 0; $i -lt 90 -and -not (Invoke-Box docker info).Ok; $i++) { Start-Sleep 1 }
   if ((Invoke-Box sh /box/ready.sh).Ok) {
     Assert-Ok (Invoke-Box docker compose up -d --no-build)
@@ -486,7 +505,7 @@ switch ($Action) {
     $url = "$(Read-Line 'Link of the site to test (just press Enter = practice shop on your own PC)')".Trim()
     $note = ''
     if (-not $url) {
-      $url = 'http://172.31.79.10:8080/'
+      $url = "http://$(Get-LabNet).10:8080/"
       $note = 'Mock shop made for practice. Test account: demo / demo1234.'
     } else {
       if ($url -notmatch '^https?://') { $url = "https://$url" }

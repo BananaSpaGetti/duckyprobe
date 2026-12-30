@@ -8,7 +8,7 @@ services:
     working_dir: /opt/artex
     environment:
       DOCKER_TLS_CERTDIR: ""
-      SHOP_V4: 172.31.79.10
+      SHOP_V4: ${LAB_NET:-172.31.79}.10
       INTERNET: "on"
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -21,7 +21,7 @@ services:
       - app:/opt/artex
     networks:
       lab:
-        ipv4_address: 172.31.79.2
+        ipv4_address: ${LAB_NET:-172.31.79}.2
     logging:
       driver: json-file
       options:
@@ -37,14 +37,14 @@ services:
     security_opt: ["no-new-privileges:true"]
     networks:
       lab:
-        ipv4_address: 172.31.79.10
+        ipv4_address: ${LAB_NET:-172.31.79}.10
     restart: "no"
 
 networks:
   lab:
     ipam:
       config:
-        - subnet: 172.31.79.0/24
+        - subnet: ${LAB_NET:-172.31.79}.0/24
 
 volumes:
   engine:

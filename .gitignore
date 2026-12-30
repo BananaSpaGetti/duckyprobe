@@ -2,3 +2,4 @@ install.log
 port.txt
 update.txt
 .update/
+.env
