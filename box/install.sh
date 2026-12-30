@@ -41,3 +41,4 @@ if ! sh /box/pull.sh; then
 fi
 docker compose up -d --no-build
 echo "$want" > .installed
+sh /box/tidy.sh
