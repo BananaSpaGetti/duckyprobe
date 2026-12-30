@@ -8,7 +8,7 @@ An AI that looks for security weaknesses in your own website.
 **[Download duckyprobe.zip](https://github.com/BananaSpaGetti/duckyprobe/releases/latest/download/duckyprobe.zip)** · [How to start](#quick-start) · [How it works](#how-it-works) · [Before you use it](#before-you-use-it)
 </div>
 
-![Findings page: how serious, where, and the proof](images/findings.png)
+![Findings page: how serious, where, and the proof](images/app-findings.png)
 
 ## Versions
 
@@ -23,7 +23,7 @@ An AI that looks for security weaknesses in your own website.
 
 ## Quick start
 
-![Four steps: start, password and AI, link, results](images/steps.png)
+![Four steps: start, password and AI, link, results](images/first-steps.png)
 
 The first start downloads about 2 GB. If that is not possible, it builds the program from source instead, which takes 15-40 minutes. You can close the window; opening `1-start.cmd` again continues.
 
@@ -69,9 +69,9 @@ The pictures on this page show a real test of the practice shop that comes with 
 
 | | |
 | --- | --- |
-| ![One finding with its explanation and proof](images/proof.png) | ![Live session](images/sessions.png) |
+| ![One finding with its explanation and proof](images/proof.png) | ![Live session](images/app-session.png) |
 | **Finding:** what is wrong, and the proof | **Sessions:** follow what the AI does, and talk to it |
-| ![Exploration graph](images/graph.png) | ![Report](images/report.png) |
+| ![Exploration graph](images/app-graph.png) | ![Report](images/app-report.png) |
 | **Graph:** how one discovery led to the next | **Report:** a summary to copy and share |
 
 ## Before you use it
@@ -87,7 +87,7 @@ DuckyProbe is a modified version (2026) of [ARTEX v0.7.2](https://github.com/Baa
 
 One of the changes, in full: a command aimed outside the target is refused at once by default instead of waiting for an approval.
 
-![Code of target_wait.go](images/code.png)
+![Code of target_wait.go](images/code-example.png)
 
 <details>
 <summary>Copy this code</summary>
