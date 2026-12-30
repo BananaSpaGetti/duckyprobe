@@ -11,7 +11,7 @@ You need
 
 How to use it
 1. Unzip, then double-click 1-start.cmd
-   The first run downloads about 2 GB and unpacks it. If the download is not possible, it builds the program from source, which takes 15-40 minutes. Then choose your own password and choose which AI to use.
+   The first run downloads about 2 GB and unpacks it. If the download is not possible, it builds the program from source, which takes 15-40 minutes. Then choose your own password and paste your AI key.
 2. Double-click 2-test.cmd and enter the link of the site.
    First try: just press Enter to test a practice shop on your own PC.
 3. See the results at http://127.0.0.1:8790 (sign in with your password)
@@ -20,9 +20,9 @@ How to use it
 5. To update: unzip the new version over this folder, then double-click 1-start.cmd. Your tests and findings stay.
 
 Which AI
-The first start asks which AI you want to use. 4-key.cmd changes it later.
+The first start asks for one AI key and finds out by itself which service it is for. No key? Press Enter to use an AI on your PC. 4-key.cmd changes it later.
 - An AI on your PC: Ollama, LM Studio, llama-server, or another server that works like OpenAI. Start it first. You type its port, the context size and the model. What the AI reads stays on your PC. It needs a strong graphics card, a model that can use tools, and a context of at least 64K tokens, better 128K. Ollama uses much less on most PCs: raise the context length in its settings.
-- An online AI, with your own key: OpenRouter, OpenAI, Anthropic, Google Gemini, or another service that works like OpenAI. You type the service, the model name and the key. What the AI reads goes to that service, and nothing goes to the maker of DuckyProbe. The service may charge you: one test can send many requests, so set a spending limit there first if you can. Pick a model that can use tools and can read at least 128K tokens at once.
+- An online AI, with your own key: OpenRouter, OpenAI, Anthropic, Google Gemini, or another service that works like OpenAI. You type the key and the model name. What the AI reads goes to that service, and nothing goes to the maker of DuckyProbe. The service may charge you: one test can send many requests, so set a spending limit there first if you can. Pick a model that can use tools and can read at least 128K tokens at once.
 - A key from the person who told you about DuckyProbe: you type only the key. What the AI reads goes to that person's PC and is stored there.
 - Anthropic, OpenAI and Google may refuse or stop security testing, even on your own site. README.md says more. Check the rules of the service you pick.
 

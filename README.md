@@ -35,12 +35,12 @@ If Windows warns you about a `.cmd` file, open it in Notepad first. They are all
 
 ## Which AI
 
-The first start asks which AI you want to use. `4-key.cmd` changes it later.
+The first start asks for one AI key and finds out by itself which service it is for. No key? Press Enter to use an AI on your own PC. `4-key.cmd` changes it later.
 
 | | An AI on your PC | An online AI, with your own key | A key from the person who told you about DuckyProbe |
 | --- | --- | --- | --- |
 | **Works with** | Ollama, LM Studio, llama-server, or another server that works like OpenAI | OpenRouter, OpenAI, Anthropic, Google Gemini, or another service that works like OpenAI | That person's AI only |
-| **You type** | Its port, the context size and the model | The service, the model name and the key | The key |
+| **You type** | Its port, the context size and the model | The key and the model name | The key |
 | **Who receives what the AI reads** | Nobody. It stays on your PC. | The service you chose. Nothing goes to the maker of DuckyProbe. | That person's PC, where it is stored |
 | **Cost** | None, but it needs a strong graphics card | The service may charge you | Ask that person |
 

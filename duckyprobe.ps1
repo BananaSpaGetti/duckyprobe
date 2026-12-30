@@ -15,7 +15,7 @@ $modelUrl = if ($env:MODEL_URL) { $env:MODEL_URL } else { 'https://api.bananaspa
 $modelUrlHere = $modelUrl.Replace('host.docker.internal', '127.0.0.1')
 $mayRefuse = ' (may refuse security testing, see README)'
 $services = @(
-  @{ Name = 'OpenRouter'; Provider = 'openai'; Url = 'https://openrouter.ai/api/v1'; Note = ' (one key for many models, such as Qwen, DeepSeek, GLM, Kimi, MiniMax)' }
+  @{ Name = 'OpenRouter'; Provider = 'openai'; Url = 'https://openrouter.ai/api/v1'; Note = '' }
   @{ Name = 'OpenAI'; Provider = 'openai-responses'; Url = 'https://api.openai.com/v1'; Note = $mayRefuse }
   @{ Name = 'Anthropic'; Provider = 'anthropic'; Url = 'https://api.anthropic.com'; Note = $mayRefuse }
   @{ Name = 'Google Gemini'; Provider = 'openai'; Url = 'https://generativelanguage.googleapis.com/v1beta/openai'; Note = $mayRefuse }
@@ -61,22 +61,43 @@ function Get-Login {
   }
 }
 
-function Read-Key {
-  while ($true) {
-    $key = "$(Read-Secret 'Paste your AI key (it shows as stars)')".Trim()
-    if (-not $key) { throw 'No key entered' }
+function Get-Refusal($Err) {
+  $r = $Err.Exception.Response
+  $code = 0
+  if ($r) { $code = [int]$r.StatusCode }
+  $text = "$($Err.ErrorDetails.Message)"
+  if (-not $text -and $r -is [Net.HttpWebResponse]) {
     try {
-      $body = @{ model = 'local-main'; max_tokens = 16; messages = @(@{ role = 'user'; content = 'hi' }) } | ConvertTo-Json -Depth 5 -Compress
-      Invoke-RestMethod -Method POST -Uri "$modelUrlHere/chat/completions" -Headers @{ Authorization = "Bearer $key" } -ContentType 'application/json' -Body $body -TimeoutSec 180 -UseBasicParsing | Out-Null
-      return $key
-    } catch {
-      $code = 0
-      if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode }
-      if ($code -eq 401) { Write-Host 'This key is wrong or switched off. Try again.'; if ([Console]::IsInputRedirected) { throw 'Wrong key' }; continue }
-      if ($code -eq 429) { Write-Host 'The key works, but it is busy with another job right now.'; return $key }
-      throw "Could not reach the AI (code $code). The key owner's PC may be off. Try again later."
-    }
+      $s = $r.GetResponseStream()
+      if ($s.CanSeek) { $s.Position = 0 }
+      $text = (New-Object IO.StreamReader $s).ReadToEnd()
+    } catch { }
   }
+  $why = ''
+  try { $why = "$(@($text | ConvertFrom-Json)[0].error.message)" } catch { }
+  return @{ Code = $code; Why = $why }
+}
+
+function Test-KitKey([string]$Key) {
+  try {
+    $body = @{ model = 'local-main'; max_tokens = 16; messages = @(@{ role = 'user'; content = 'hi' }) } | ConvertTo-Json -Depth 5 -Compress
+    Invoke-RestMethod -Method POST -Uri "$modelUrlHere/chat/completions" -Headers @{ Authorization = "Bearer $Key" } -ContentType 'application/json' -Body $body -TimeoutSec 180 -UseBasicParsing | Out-Null
+    return $true
+  } catch {
+    $code = (Get-Refusal $_).Code
+    if ($code -eq 401) { return $false }
+    if ($code -eq 429) { Write-Host 'The key works, but it is busy with another job right now.'; return $true }
+    throw "Could not reach the AI (code $code). The PC of the person who gave you the key may be off. Try again later."
+  }
+}
+
+function Find-KeyOwner([string]$Key) {
+  if ($Key -cmatch '^sk-or-') { return 'OpenRouter' }
+  if ($Key -cmatch '^sk-ant-') { return 'Anthropic' }
+  if ($Key -cmatch '^sk-(proj|svcacct|admin)-|^sk-.*T3BlbkFJ') { return 'OpenAI' }
+  if ($Key -cmatch '^(AIza|AQ\.)') { return 'Google Gemini' }
+  if ($Key -cmatch '^sk-[A-Za-z0-9_-]{43}$') { return 'kit' }
+  return ''
 }
 
 function Read-Choice([string]$Prompt, [int]$Max) {
@@ -108,22 +129,30 @@ function Test-OwnAi($Ai) {
   Invoke-RestMethod -Method POST -Uri ($Ai.UrlHere + $path) -Headers $headers -ContentType 'application/json' -Body ($body | ConvertTo-Json -Depth 8 -Compress) -TimeoutSec $wait -MaximumRedirection 0 -UseBasicParsing | Out-Null
 }
 
-function Read-OwnAi {
+function Read-KeyOwner {
   Write-Host ''
-  Write-Host 'Where is your key from?'
-  for ($i = 0; $i -lt $services.Count; $i++) { Write-Host "  $($i + 1) = $($services[$i].Name)$($services[$i].Note)" }
+  Write-Host 'This key does not show whose it is. Where did you get it?'
+  for ($i = 0; $i -lt $services.Count; $i++) { Write-Host "  $($i + 1) = $($services[$i].Name)" }
   Write-Host "  $($services.Count + 1) = another service that works like OpenAI (you type its address)"
-  $n = Read-Choice 'Type a number' ($services.Count + 1)
-  if ($n -le $services.Count) { $ai = $services[$n - 1].Clone() } else {
+  Write-Host "  $($services.Count + 2) = the person who gave me this kit"
+  $n = Read-Choice 'Type a number' ($services.Count + 2)
+  if ($n -le $services.Count) { return $services[$n - 1].Name }
+  if ($n -eq $services.Count + 1) { return 'other' }
+  return 'kit'
+}
+
+function Read-OwnAi([string]$Owner, [string]$Key) {
+  if ($Owner -ne 'other') { $ai = @($services | Where-Object { $_.Name -eq $Owner })[0].Clone() } else {
     $url = "$(Read-Line 'Address of the service, for example https://api.example.com/v1')".Trim() -replace '/+$' -replace '/chat/completions$'
     $u = $null
     if (-not [Uri]::TryCreate($url, [UriKind]::Absolute, [ref]$u) -or $u.Scheme -ne 'https' -or $u.UserInfo -or $u.Query -or $u.Fragment) { throw 'The address must start with https:// and must not hold a password or a key' }
     $ai = @{ Name = $u.Host; Provider = 'openai'; Url = $url }
   }
   $ai.UrlHere = $ai.Url
-  $ai.NeedKey = $true
+  $ai.Key = $Key
   $ai.ContextK = 120
   Write-Host ''
+  Write-Host "This key is for $($ai.Name)$($ai.Note)."
   Write-Host "What the AI reads will be sent to $($ai.Name), and $($ai.Name) may charge you for it. It is not sent to the maker of this kit."
   return Confirm-Ai $ai
 }
@@ -172,17 +201,21 @@ function Confirm-Ai($ai) {
     }
     if ($ai.Local) { Write-Host 'Asking the AI for a first answer. Loading a large model can take a few minutes.' }
     try { Test-OwnAi $ai } catch {
-      $code = 0
-      if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode }
-      $why = ''
-      try { $why = "$(@("$($_.ErrorDetails.Message)" | ConvertFrom-Json)[0].error.message)" } catch { }
+      $no = Get-Refusal $_
+      $code = $no.Code
+      $why = $no.Why
       if ($ai.Key) { $why = $why.Replace($ai.Key, '(your key)') }
       $why = $why -replace '[\x00-\x1F\x7F-\x9F]', ' '
       if ($why.Length -gt 300) { $why = $why.Substring(0, 300) + ' ...' }
       if ($code -eq 429) { Write-Host "The key works at $($ai.Name), but it is busy or the account has no credit left. Check your balance there if tests do not start."; return $ai }
+      if (-not $ai.Local -and ($code -eq 401 -or ($code -eq 400 -and $why -match '(valid API|Auth) key'))) {
+        Write-Host "$($ai.Name) did not accept this key (code $code). $why"
+        if ([Console]::IsInputRedirected) { throw 'The key was not saved' }
+        return $null
+      }
       if ($code -eq 401) { if ($ai.Key) { Write-Host 'This key is wrong or switched off. Try again.' } else { Write-Host 'This AI asks for a key.' }; $ai.Key = ''; $ai.NeedKey = $true }
       elseif ($code -eq 402) { throw "The account at $($ai.Name) has no credit left. Add credit there, then try again." }
-      elseif ($code -ge 400 -and $code -lt 500) { Write-Host "Refused by $($ai.Name) (code $code). $why"; Write-Host 'Check the model name and the key, then try again. The model must be able to use tools.'; $ai.Model = ''; $ai.Key = '' }
+      elseif ($code -ge 400 -and $code -lt 500) { Write-Host "Refused by $($ai.Name) (code $code). $why"; Write-Host 'Check the model name, then try again. The model must be able to use tools.'; $ai.Model = ''; if ($ai.Local) { $ai.Key = '' } }
       elseif ($ai.Local) { throw "The AI on this PC gave no answer (code $code). $why Look at its own window for the reason." }
       else { throw "Could not reach $($ai.Name) (code $code). Check your internet connection and the address, then try again later." }
       if ([Console]::IsInputRedirected -and -not ($ai.Local -and $code -eq 401)) { throw 'The key was not saved' }
@@ -194,16 +227,30 @@ function Confirm-Ai($ai) {
 }
 
 function Read-Ai {
-  Write-Host ''
-  Write-Host 'Which AI do you want to use?'
-  Write-Host '  1 = an AI that runs on this PC (Ollama, LM Studio, llama-server and others)'
-  Write-Host '  2 = an online AI, with my own key'
-  Write-Host '  3 = a key from the person who gave me this kit'
-  switch (Read-Choice 'Type 1, 2 or 3' 3) {
-    1 { return Read-LocalAi }
-    2 { return Read-OwnAi }
+  while ($true) {
+    Write-Host ''
+    Write-Host 'Paste your AI key. It can be from Google Gemini, OpenRouter, OpenAI, Anthropic, another service, or the person who gave you this kit.'
+    Write-Host 'No key? Just press Enter to use an AI that runs on this PC (Ollama, LM Studio and others).'
+    $key = "$(Read-Secret 'AI key (it shows as stars)')".Trim()
+    if (-not $key) { return Read-LocalAi }
+    if ($key -notmatch '^[\x21-\x7E]+$') {
+      Write-Host 'This does not look like a key: it holds a space or a special character. Copy it again.'
+      if ([Console]::IsInputRedirected) { throw 'The key was not saved' }
+      continue
+    }
+    $owner = Find-KeyOwner $key
+    if (-not $owner) { $owner = Read-KeyOwner }
+    if ($owner -ne 'kit') {
+      $ai = Read-OwnAi $owner $key
+      if ($ai) { return $ai }
+    } elseif (Test-KitKey $key) {
+      return @{ Provider = 'openai'; Model = 'local-main'; Url = $modelUrl; Port = $env:MODEL_PORT; ContextK = 120; Key = $key }
+    } else {
+      Write-Host 'The PC of the person who gave you this kit did not accept this key. It is wrong or switched off.'
+      if ([Console]::IsInputRedirected) { throw 'Wrong key' }
+    }
+    Write-Host 'Try another key, or close this window to stop.'
   }
-  return @{ Provider = 'openai'; Model = 'local-main'; Url = $modelUrl; Port = $env:MODEL_PORT; ContextK = 120; Key = (Read-Key) }
 }
 
 function Save-Key([string]$Token, $Ai) {
