@@ -11,7 +11,7 @@ You need
 
 How to use it
 1. Unzip, then double-click 1-start.cmd
-   The first run downloads about 2 GB and unpacks it. If the download is not possible, it builds the program from source, which takes 15-40 minutes. Then choose your own password and paste your API key.
+   The first run downloads about 3 GB and unpacks it. If the download is not possible, it builds the program from source, which takes 15-40 minutes. Then choose your own password and paste your API key.
 2. Double-click 2-test.cmd and enter the link of the site.
    First try: just press Enter to test a practice shop on your own PC.
 3. See the results at http://127.0.0.1:8790 (sign in with your password)

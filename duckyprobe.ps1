@@ -293,7 +293,7 @@ function Start-Box {
     Assert-Ok (Invoke-Box docker compose up -d --no-build)
   } else {
     if ((Invoke-Box test -f /opt/artex/.installed).Ok) { Write-Host 'Updating DuckyProbe. Your tests and findings stay.' } else { Write-Host 'First run: installing the program.' }
-    Write-Host 'About 2 GB to download, then a minute of unpacking. You can close this window; opening it again continues.'
+    Write-Host 'About 3 GB to download, then a minute of unpacking. You can close this window; opening it again continues.'
     $log = Join-Path $PSScriptRoot 'install.log'
     $ErrorActionPreference = 'Continue'
     $null | & docker compose -f $compose exec -T engine sh /box/install.sh 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $log | ForEach-Object { if ($_ -match '^#\d+ \[(.+?)\]') { Write-Host "  $($Matches[1])" } }

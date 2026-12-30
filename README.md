@@ -25,7 +25,7 @@ An AI that looks for security weaknesses in your own website.
 
 ![Four steps: start, password and AI, link, results](images/how-to-start.png)
 
-The first start downloads about 2 GB. If that is not possible, it builds the program from source instead, which takes 15-40 minutes. You can close the window; opening `1-start.cmd` again continues.
+The first start downloads about 3 GB. If that is not possible, it builds the program from source instead, which takes 15-40 minutes. You can close the window; opening `1-start.cmd` again continues.
 
 When there is a new version, `1-start.cmd` tells you and asks whether to install it. `5-update.cmd` switches automatic updates on or off. When they are off, DuckyProbe does not contact GitHub to look for a new version. You can also update by hand: unzip the new version over the old folder and open `1-start.cmd`. Your tests and findings stay.
 
