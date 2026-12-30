@@ -13,7 +13,7 @@ An AI that looks for security weaknesses in your own website.
 ## Versions
 
 - **Released (v2.0.00):** the download link above. It works only with an AI key from the person who told you about DuckyProbe.
-- **Beta (v2.1.01):** [download it here](https://github.com/BananaSpaGetti/duckyprobe/releases/tag/v2.1.01). It lets you use your own AI key or an AI on your own PC. It is still being tested, so some things may not work yet.
+- **Beta (v2.1.02):** [download it here](https://github.com/BananaSpaGetti/duckyprobe/releases/tag/v2.1.02). It lets you use your own AI key or an AI on your own PC, and it can update itself. It is still being tested, so some things may not work yet.
 
 ## You need
 
@@ -27,7 +27,7 @@ An AI that looks for security weaknesses in your own website.
 
 The first start downloads about 2 GB. If that is not possible, it builds the program from source instead, which takes 15-40 minutes. You can close the window; opening `1-start.cmd` again continues.
 
-To update, unzip the new version over the old folder and open `1-start.cmd`. Your tests and findings stay.
+When there is a new version, `1-start.cmd` tells you and asks whether to install it. `5-update.cmd` switches automatic updates on or off. When they are off, DuckyProbe does not contact GitHub to look for a new version. You can also update by hand: unzip the new version over the old folder and open `1-start.cmd`. Your tests and findings stay.
 
 For your first test, just press Enter when it asks for a link. It then tests a practice shop that runs on your own PC.
 
@@ -122,7 +122,7 @@ func TaskTargetWaitBound() time.Duration {
 
 | File | What it is for |
 | --- | --- |
-| `1-start.cmd` to `4-key.cmd` | Start, test a site, stop, change the AI |
+| `1-start.cmd` to `5-update.cmd` | Start, test a site, stop, change the AI, updates |
 | `duckyprobe.ps1` | The script behind the four files above |
 | `compose.yml`, `box/` | The Docker box and its network rules |
 | `lab/` | The practice shop |

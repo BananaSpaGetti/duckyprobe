@@ -1,4 +1,4 @@
-﻿param([ValidateSet('start','test','key','stop')][string]$Action = 'start')
+﻿param([ValidateSet('start','test','key','stop','update')][string]$Action = 'start')
 
 $ErrorActionPreference = 'Stop'
 trap { Write-Host "$_" -ForegroundColor Red; if (-not [Console]::IsInputRedirected) { Read-Host 'Press Enter to close' | Out-Null }; exit 1 }
@@ -7,6 +7,10 @@ trap { Write-Host "$_" -ForegroundColor Red; if (-not [Console]::IsInputRedirect
 $env:Path = 'C:\Program Files\Docker\Docker\resources\bin;' + $env:Path
 $compose = Join-Path $PSScriptRoot 'compose.yml'
 $portFile = Join-Path $PSScriptRoot 'port.txt'
+$versionFile = Join-Path $PSScriptRoot 'version.txt'
+$updateFile = Join-Path $PSScriptRoot 'update.txt'
+$releasesUrl = 'https://api.github.com/repos/BananaSpaGetti/duckyprobe/releases?per_page=20'
+$downloadRoot = 'https://github.com/BananaSpaGetti/duckyprobe/releases/download/'
 $port = if ($env:PANEL_PORT) { $env:PANEL_PORT } elseif (Test-Path $portFile) { "$(Get-Content $portFile -TotalCount 1)".Trim() } else { '8790' }
 if ($port -notmatch '^\d{2,5}$') { throw 'port.txt must hold only a port number, for example 8795' }
 $env:PANEL_PORT = $port
@@ -299,8 +303,150 @@ function Start-Box {
   }
 }
 
+function Get-UpdateMode {
+  $m = ''
+  if (Test-Path $updateFile) { $m = "$(Get-Content $updateFile -TotalCount 1)".Trim() }
+  if ($m -eq 'on' -or $m -eq 'off') { return $m }
+  return 'ask'
+}
+
+function Set-UpdateMode([string]$Mode) { [IO.File]::WriteAllText($updateFile, $Mode) }
+
+function Get-Version([string]$Text) {
+  if ($Text -match '^v(\d+\.\d+\.\d+)( beta)?$') { return [version]$Matches[1] }
+  return $null
+}
+
+function Get-MyVersion { if (Test-Path $versionFile) { return "$(Get-Content $versionFile -TotalCount 1)".Trim() }; return '' }
+
+function Find-Update {
+  $mine = Get-MyVersion
+  $now = Get-Version $mine
+  if (-not $now) { throw 'version.txt is missing or damaged. Download the kit again.' }
+  $list = Invoke-RestMethod -Uri $releasesUrl -Headers @{ 'User-Agent' = 'duckyprobe-kit'; Accept = 'application/vnd.github+json' } -TimeoutSec 10 -UseBasicParsing
+  $best = $null
+  foreach ($r in $list) {
+    $v = Get-Version "$($r.tag_name)"
+    if ($r.draft -or -not $v -or $v -le $now -or ($r.prerelease -and $mine -notmatch 'beta')) { continue }
+    $file = @($r.assets | Where-Object { $_.name -eq 'duckyprobe.zip' })[0]
+    if (-not $file -or "$($file.digest)" -notmatch '^sha256:[0-9a-f]{64}$' -or -not "$($file.browser_download_url)".StartsWith($downloadRoot)) { continue }
+    if (-not $best -or $v -gt $best.Version) { $best = @{ Version = $v; Tag = "$($r.tag_name)"; Url = "$($file.browser_download_url)"; Sha = "$($file.digest)".Substring(7) } }
+  }
+  return $best
+}
+
+function Get-Sha([string]$Path) {
+  $h = [Security.Cryptography.SHA256]::Create()
+  $s = [IO.File]::OpenRead($Path)
+  try { return [BitConverter]::ToString($h.ComputeHash($s)).Replace('-', '').ToLower() } finally { $s.Dispose(); $h.Dispose() }
+}
+
+function Install-Update($New) {
+  Write-Host "Downloading $($New.Tag) ..."
+  $work = Join-Path $PSScriptRoot '.update'
+  if (Test-Path $work) { Remove-Item -LiteralPath $work -Recurse -Force }
+  New-Item -ItemType Directory $work | Out-Null
+  $zip = Join-Path $work 'duckyprobe.zip'
+  $ProgressPreference = 'SilentlyContinue'
+  Invoke-WebRequest -Uri $New.Url -OutFile $zip -TimeoutSec 600 -UseBasicParsing
+  if ((Get-Sha $zip) -ne $New.Sha) { throw 'The downloaded file is not the one that was published. Nothing was changed.' }
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $fresh = Join-Path $work 'new'
+  [IO.Compression.ZipFile]::ExtractToDirectory($zip, $fresh)
+  $from = Join-Path $fresh 'duckyprobe'
+  $label = Join-Path $from 'version.txt'
+  if (-not (Test-Path (Join-Path $from 'duckyprobe.ps1')) -or -not (Test-Path $label) -or (Get-Version "$(Get-Content $label -TotalCount 1)".Trim()) -ne $New.Version) { throw 'The downloaded kit is not complete. Nothing was changed.' }
+  $old = Join-Path $work 'old'
+  $names = @(Get-ChildItem -LiteralPath $from -Recurse -File -Force | ForEach-Object { $_.FullName.Substring($from.Length + 1) } | Sort-Object { $_ -eq 'version.txt' })
+  $done = @()
+  try {
+    foreach ($n in $names) {
+      $to = Join-Path $PSScriptRoot $n
+      $had = Test-Path -LiteralPath $to
+      if ($had -and (Get-Sha $to) -eq (Get-Sha (Join-Path $from $n))) { continue }
+      if ($had) {
+        $keep = Join-Path $old $n
+        New-Item -ItemType Directory -Force (Split-Path $keep) | Out-Null
+        Copy-Item -LiteralPath $to $keep
+      }
+      New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null
+      $done += @{ Name = $n; Had = $had }
+      Copy-Item -LiteralPath (Join-Path $from $n) $to -Force
+    }
+  } catch {
+    $why = $_.Exception.Message
+    foreach ($d in $done) {
+      $to = Join-Path $PSScriptRoot $d.Name
+      if ($d.Had) { Copy-Item -LiteralPath (Join-Path $old $d.Name) $to -Force -ErrorAction SilentlyContinue } else { Remove-Item -LiteralPath $to -Force -ErrorAction SilentlyContinue }
+    }
+    throw "The update could not be written, so the old version was put back. $why"
+  }
+  Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+  Write-Host "Updated to $($New.Tag). Your tests and findings stay." -ForegroundColor Green
+}
+
+function Test-BoxRunning {
+  if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { return $false }
+  $r = Invoke-Docker compose -f $compose ps -q --status running engine
+  return [bool]($r.Ok -and $r.Out)
+}
+
+function Update-OnStart {
+  $mode = Get-UpdateMode
+  if ($mode -eq 'off' -or $env:DUCKYPROBE_UPDATED) { return $false }
+  try { $new = Find-Update } catch { Write-Host 'Could not look for a new version. Going on with this one.'; return $false }
+  if (-not $new) { return $false }
+  $running = Test-BoxRunning
+  if ($mode -eq 'on') {
+    if ($running) { Write-Host "$($new.Tag) is ready. It is installed the next time you start DuckyProbe after 3-stop.cmd."; return $false }
+  } else {
+    if ([Console]::IsInputRedirected) { return $false }
+    Write-Host ''
+    Write-Host "A new version is ready: $($new.Tag)"
+    if ($running) { Write-Host 'DuckyProbe is running now. Updating interrupts a test that is not finished.' -ForegroundColor Yellow }
+    Write-Host '  1 = update now'
+    Write-Host '  2 = update now, and always update by itself from now on'
+    Write-Host '  3 = not now'
+    $n = Read-Choice 'Type a number' 3
+    if ($n -eq 3) { return $false }
+    if ($n -eq 2) { Set-UpdateMode 'on' }
+  }
+  try { Install-Update $new; return $true } catch { Write-Host "$_" -ForegroundColor Yellow; Write-Host 'Going on with the version you have.'; return $false }
+}
+
+function Show-Update {
+  $say = @{ on = 'on: a new version is installed by itself when you open 1-start.cmd'; off = 'off: DuckyProbe never looks for a new version'; ask = 'asks you first when there is a new version' }
+  Write-Host "Your version: $(Get-MyVersion)"
+  Write-Host "Automatic update: $($say[(Get-UpdateMode)])"
+  Write-Host ''
+  Write-Host '  1 = turn it on'
+  Write-Host '  2 = turn it off'
+  Write-Host '  3 = ask me first'
+  Write-Host '  4 = look for a new version now'
+  $n = Read-Choice 'Type a number' 4
+  if ($n -lt 4) {
+    $mode = @('on', 'off', 'ask')[$n - 1]
+    Set-UpdateMode $mode
+    Write-Host "Automatic update: $($say[$mode])"
+    return
+  }
+  $new = Find-Update
+  if (-not $new) { Write-Host 'You have the newest version.'; return }
+  Write-Host "A new version is ready: $($new.Tag)"
+  if (Test-BoxRunning) { Write-Host 'DuckyProbe is running now. Updating interrupts a test that is not finished.' -ForegroundColor Yellow }
+  if ((Read-Choice '1 = update now, 2 = not now' 2) -eq 2) { return }
+  Install-Update $new
+  Write-Host 'Open 1-start.cmd to finish the update.'
+}
+
 switch ($Action) {
+  'update' { Show-Update }
   'start' {
+    if (Update-OnStart) {
+      $env:DUCKYPROBE_UPDATED = '1'
+      & powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath start
+      exit $LASTEXITCODE
+    }
     Start-Box
     $s = Wait-Panel
     if (-not $s.initialized) {

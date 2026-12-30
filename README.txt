@@ -17,7 +17,9 @@ How to use it
 3. See the results at http://127.0.0.1:8790 (sign in with your password)
 4. To stop: 3-stop.cmd
    To change the AI or its key: 4-key.cmd
-5. To update: unzip the new version over this folder, then double-click 1-start.cmd. Your tests and findings stay.
+5. When there is a new version, 1-start.cmd asks whether to install it. Your tests and findings stay.
+   To switch automatic updates on or off: 5-update.cmd
+   By hand: unzip the new version over this folder, then double-click 1-start.cmd.
 
 Which AI
 The first start asks for one AI key and finds out by itself which service it is for. No key? Press Enter to use an AI on your PC. 4-key.cmd changes it later.
