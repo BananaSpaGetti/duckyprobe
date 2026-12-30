@@ -1,3 +1,4 @@
+use crate::meter::{Sizes, Speed, size};
 use serde::{Deserialize, Serialize};
 use std::ffi::OsStr;
 use std::io::{BufRead, BufReader, Write};
@@ -5,22 +6,23 @@ use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const NO_WINDOW: u32 = 0x0800_0000;
-const SIZE_GB: f32 = 2.9;
+const USUAL: u64 = 2_900_000_000;
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub auto_update: bool,
-    pub stop_on_close: bool,
+    pub background: bool,
+    pub told: bool,
     pub port: u16,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { auto_update: true, stop_on_close: false, port: 8790 }
+        Settings { auto_update: true, background: true, told: false, port: 8790 }
     }
 }
 
@@ -128,7 +130,7 @@ impl Kit {
     }
 
     pub fn stop(&self) -> Result<(), String> {
-        let r = self.compose(&["stop"]);
+        let r = self.compose(&["stop", "-t", "40"]);
         if r.ok { Ok(()) } else { Err(tail(&r.text)) }
     }
 
@@ -186,8 +188,16 @@ impl Kit {
         r.text.trim().parse().ok().filter(|_| r.ok)
     }
 
+    fn wanted(&self) -> Sizes {
+        let list = std::fs::read_to_string(self.dir.join("box/images.txt")).unwrap_or_default();
+        let new = |l: &&str| l.split_once(' ').is_some_and(|(name, from)| from.contains("@sha256:") && !self.engine(&["docker", "image", "inspect", "-f", "{{.Id}}", name]).text.contains(from.split('@').nth(1).unwrap_or(from)));
+        Sizes::look_up(&list.lines().filter(new).filter_map(|l| l.split_once(' ').map(|p| p.1.trim())).collect::<Vec<_>>())
+    }
+
     fn install(&self, say: &dyn Fn(&str, Option<f32>)) -> Result<(), String> {
         let exe = docker_exe().ok_or("Docker Desktop is not installed.")?;
+        say("Preparing the download", None);
+        let mut seen = Progress { sizes: self.wanted(), ..Progress::default() };
         let log_path = self.dir.join("install.log");
         let mut log = std::fs::File::create(&log_path).map_err(|e| e.to_string())?;
         let mut run = command(&exe)
@@ -203,21 +213,22 @@ impl Kit {
         let tx2 = tx.clone();
         let a = std::thread::spawn(move || BufReader::new(out).lines().map_while(Result::ok).for_each(|l| drop(tx.send(l))));
         let b = std::thread::spawn(move || BufReader::new(err).lines().map_while(Result::ok).for_each(|l| drop(tx2.send(l))));
-        let mut seen = Progress::default();
-        say("Preparing the download", None);
-        let base = self.received();
+        let (base, start) = (self.received(), Instant::now());
+        let mut last = start;
         loop {
-            match rx.recv_timeout(Duration::from_secs(2)) {
+            match rx.recv_timeout(Duration::from_secs(1)) {
                 Ok(line) => {
                     let _ = writeln!(log, "{line}");
                     seen.read(&line);
                 }
-                Err(mpsc::RecvTimeoutError::Timeout) => {
-                    if let (Some(a), Some(b)) = (base, self.received()) {
-                        seen.bytes = b.saturating_sub(a);
-                    }
-                }
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
+            }
+            if last.elapsed() >= Duration::from_secs(1)
+                && let (Some(a), Some(b)) = (base, self.received())
+            {
+                last = Instant::now();
+                seen.count(start.elapsed().as_secs_f64(), b.saturating_sub(a));
             }
             let (text, part) = seen.now();
             say(&text, part);
@@ -238,10 +249,17 @@ pub struct Progress {
     update: bool,
     trouble: bool,
     bytes: u64,
+    speed: Speed,
+    sizes: Sizes,
     layers: std::collections::HashMap<String, bool>,
 }
 
 impl Progress {
+    pub fn count(&mut self, at: f64, bytes: u64) {
+        self.bytes = bytes;
+        self.speed.mark(at, bytes);
+    }
+
     pub fn read(&mut self, line: &str) {
         if let Some(text) = line.strip_prefix('#').and_then(|l| l.split_once(" [")).and_then(|(_, t)| t.split(']').next()) {
             self.layers.clear();
@@ -257,6 +275,9 @@ impl Progress {
             return;
         }
         self.trouble = false;
+        if what == "Already exists" {
+            self.sizes.have(id);
+        }
         match what {
             "Pulling fs layer" | "Waiting" => self.layers.insert(id.into(), false),
             "Download complete" | "Pull complete" | "Already exists" => self.layers.insert(id.into(), true),
@@ -271,11 +292,16 @@ impl Progress {
         if !self.layers.is_empty() && self.layers.values().all(|d| *d) {
             return ("Unpacking. This takes a few minutes".into(), None);
         }
-        let gb = self.bytes as f32 / 1e9;
-        if self.update {
-            return (format!("Downloading the new version, {gb:.1} GB so far"), None);
+        let total = match self.sizes.total() {
+            0 if !self.update => USUAL,
+            n => n,
+        };
+        let (what, speed) = (if self.update { "Downloading the new version" } else { "Downloading" }, self.speed.text());
+        if total == 0 {
+            return (format!("{what}, {} so far{speed}", size(self.bytes)), None);
         }
-        (format!("Downloading, {:.1} of {SIZE_GB} GB", gb.min(SIZE_GB)), Some((gb / SIZE_GB).min(0.99)))
+        let part = (self.bytes as f64 / total as f64).min(0.99) as f32;
+        (format!("{what}, {} / {}{speed}", size(self.bytes.min(total)), size(total)), Some(part))
     }
 }
 
@@ -291,13 +317,14 @@ mod tests {
         p.read("bbbbbbbbbbbb: Pulling fs layer");
         p.read("aaaaaaaaaaaa: Verifying Checksum");
         p.read("aaaaaaaaaaaa: Download complete");
-        p.bytes = 1_450_000_000;
-        assert_eq!(p.now(), ("Downloading, 1.5 of 2.9 GB".into(), Some(0.5)));
+        p.count(0.0, 1_442_000_000);
+        p.count(1.0, 1_450_000_000);
+        assert_eq!(p.now(), ("Downloading, 1.45 GB / 2.90 GB · 8.0 MB/s".into(), Some(0.5)));
         p.read("bbbbbbbbbbbb: Download complete");
         assert_eq!(p.now(), ("Unpacking. This takes a few minutes".into(), None));
         p.read("#0 [downloading part 2 of 4]");
         p.bytes = 9_000_000_000;
-        assert_eq!(p.now(), ("Downloading, 2.9 of 2.9 GB".into(), Some(0.99)));
+        assert_eq!(p.now(), ("Downloading, 2.90 GB / 2.90 GB · 8.0 MB/s".into(), Some(0.99)));
         p.read("#0 [connection problem, trying again]");
         assert_eq!(p.now(), ("Connection problem, trying again".into(), None));
         p.read("cccccccccccc: Pulling fs layer");
@@ -305,12 +332,16 @@ mod tests {
     }
 
     #[test]
-    fn an_update_shows_no_wrong_percentage() {
-        let mut p = Progress::default();
+    fn an_update_counts_only_what_is_missing() {
+        let mut p = Progress { sizes: Sizes::of(&[("aaaaaaaaaaaa", 300_000_000), ("bbbbbbbbbbbb", 200_000_000)]), ..Progress::default() };
         p.read("#0 [saving your data before the update]");
         assert_eq!(p.now(), ("Saving your data before the update".into(), None));
         p.read("#0 [downloading part 1 of 4]");
-        p.bytes = 300_000_000;
-        assert_eq!(p.now(), ("Downloading the new version, 0.3 GB so far".into(), None));
+        p.read("aaaaaaaaaaaa: Already exists");
+        p.read("bbbbbbbbbbbb: Pulling fs layer");
+        p.bytes = 100_000_000;
+        assert_eq!(p.now(), ("Downloading the new version, 100 MB / 200 MB".into(), Some(0.5)));
+        p.sizes = Sizes::default();
+        assert_eq!(p.now(), ("Downloading the new version, 100 MB so far".into(), None));
     }
 }

@@ -1,3 +1,4 @@
+use crate::meter::{Speed, size};
 use crate::net;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -22,7 +23,7 @@ pub struct New {
     size: u64,
 }
 
-fn number(text: &str) -> Option<[u32; 3]> {
+pub fn number(text: &str) -> Option<[u32; 3]> {
     let text = text.trim().strip_prefix('v')?;
     let text = text.strip_suffix(" beta").unwrap_or(text);
     let parts: Vec<u32> = text.split('.').map(|p| p.parse().ok()).collect::<Option<_>>()?;
@@ -60,9 +61,12 @@ pub fn hex(bytes: &[u8]) -> String {
 }
 
 pub fn fetch(new: &New, dir: &Path, say: &dyn Fn(&str, Option<f32>)) -> Result<(), String> {
-    let text = format!("Downloading {}", new.tag);
-    let size = new.size.max(1);
-    let all = net::download(&new.url, 200 << 20, &|n| say(&text, Some((n as f32 / size as f32).min(1.0))))?;
+    let (full, start, speed) = (new.size.max(1), std::time::Instant::now(), std::cell::RefCell::new(Speed::default()));
+    let all = net::download(&new.url, 200 << 20, &|n| {
+        let mut s = speed.borrow_mut();
+        s.mark(start.elapsed().as_secs_f64(), n);
+        say(&format!("Downloading {}, {} / {}{}", new.tag, size(n), size(full), s.text()), Some((n as f32 / full as f32).min(1.0)));
+    })?;
     if hex(&Sha256::digest(&all)) != new.sha {
         return Err("The downloaded file is not the one that was published. Nothing was changed.".into());
     }

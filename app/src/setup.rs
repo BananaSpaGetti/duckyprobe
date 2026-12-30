@@ -1,5 +1,5 @@
 use crate::kit::Kit;
-use crate::update::{FILE, MINE, swap};
+use crate::update::{FILE, MINE, number, swap};
 use std::collections::BTreeSet;
 use std::io::{Cursor, Read};
 use std::os::windows::ffi::OsStrExt;
@@ -26,6 +26,12 @@ pub fn free_gb(dir: &Path) -> u64 {
     let mut free = 0u64;
     unsafe { GetDiskFreeSpaceExW(wide(there).as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut()) };
     free >> 30
+}
+
+pub fn installed(dir: &Path, mine: &str) -> Option<PathBuf> {
+    let there = number(&std::fs::read_to_string(dir.join("version.txt")).ok()?)?;
+    let exe = dir.join(FILE);
+    (there >= number(mine)? && ["compose.yml", "files.txt"].iter().all(|f| dir.join(f).exists()) && exe.exists()).then_some(exe)
 }
 
 pub fn unpack(dir: &Path) -> Result<(), String> {
@@ -156,6 +162,23 @@ pub fn remove_self(dir: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_downloaded_file_opens_what_is_installed_unless_it_is_newer() {
+        let d = std::env::temp_dir().join(format!("dp-there-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        assert!(installed(&d, "v2.1.03 beta").is_none());
+        for f in ["compose.yml", "files.txt", FILE] {
+            std::fs::write(d.join(f), "x").unwrap();
+        }
+        for (there, opens) in [("v2.1.02 beta", false), ("v2.1.03 beta", true), ("v2.1.04", true), ("", false)] {
+            std::fs::write(d.join("version.txt"), there).unwrap();
+            assert_eq!(installed(&d, "v2.1.03 beta").is_some(), opens, "{there}");
+        }
+        std::fs::remove_file(d.join(FILE)).unwrap();
+        assert!(installed(&d, "v2.1.03 beta").is_none());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 
     #[test]
     fn unpacking_writes_the_kit_and_clears_old_files_only() {

@@ -2,9 +2,12 @@
 
 mod kit;
 mod look;
+mod meter;
 mod net;
 mod panel;
 mod setup;
+mod strip;
+mod tray;
 mod update;
 
 use eframe::egui::{self, RichText, Ui, vec2};
@@ -13,7 +16,9 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
+use windows_sys::Win32::Foundation::HWND;
 use wry::dpi::{LogicalPosition, LogicalSize};
+use wry::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use wry::{NewWindowResponse, Rect, WebContext, WebView, WebViewBuilder};
 
 const BRIDGE: &str = include_str!("bridge.js");
@@ -37,6 +42,7 @@ enum Msg {
     Answer(u64, Result<Value, String>),
     Found(u64, Result<Option<update::New>, String>),
     Fresh(Option<update::New>),
+    News(Option<update::New>),
     Swapped(Result<(), String>),
     Removed(Result<(), String>),
 }
@@ -47,6 +53,10 @@ struct App {
     settings: Settings,
     up: bool,
     web: Option<WebView>,
+    window: HWND,
+    seen: bool,
+    tuck: bool,
+    leaving: bool,
     pages: WebContext,
     size: egui::Vec2,
     busy: bool,
@@ -78,6 +88,10 @@ fn open_outside(address: &str) {
     }
 }
 
+fn asked_for(flag: &str) -> bool {
+    std::env::args().any(|a| a == flag)
+}
+
 impl App {
     fn new(cc: &eframe::CreationContext, dir: PathBuf, page: Page) -> App {
         look::setup(&cc.egui_ctx);
@@ -94,6 +108,13 @@ impl App {
             settings,
             up: false,
             web: None,
+            window: match cc.window_handle().map(|h| h.as_raw()) {
+                Ok(RawWindowHandle::Win32(h)) => h.hwnd.get() as HWND,
+                _ => std::ptr::null_mut(),
+            },
+            seen: true,
+            tuck: page == Page::Home && asked_for("--background"),
+            leaving: false,
             pages,
             size: egui::Vec2::ZERO,
             busy: false,
@@ -113,6 +134,8 @@ impl App {
             app.look_around(&cc.egui_ctx);
         }
         if page == Page::Home {
+            tray::start(app.kit.clone(), app.window);
+            app.watch(&cc.egui_ctx);
             app.begin(&cc.egui_ctx);
         }
         app
@@ -140,8 +163,33 @@ impl App {
         self.work(ctx, move |_| Msg::Checks(kit::docker_exe().is_some(), setup::free_gb(&dir)));
     }
 
+    fn watch(&self, ctx: &egui::Context) {
+        let (tx, ctx) = (self.tx.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            loop {
+                if let Ok(new) = update::find() {
+                    let _ = tx.send(Msg::News(new));
+                    ctx.request_repaint();
+                }
+                std::thread::sleep(Duration::from_secs(6 * 3600));
+            }
+        });
+    }
+
+    fn news(&self) -> Option<String> {
+        self.fresh.as_ref().filter(|_| self.up).map(|n| n.tag.clone())
+    }
+
+    fn update_now(&mut self, ctx: &egui::Context) {
+        if let Some(new) = self.fresh.clone() {
+            (self.web, self.up, self.asked_update) = (None, false, true);
+            self.step = ("Downloading".into(), None);
+            self.renew(ctx, new, false);
+        }
+    }
+
     fn begin(&mut self, ctx: &egui::Context) {
-        if self.settings.auto_update && std::env::args().all(|a| a != "--updated") {
+        if self.settings.auto_update && !asked_for("--updated") && !asked_for("--background") {
             self.busy = true;
             self.step = ("Looking for a new version".into(), None);
             self.work(ctx, |_| Msg::Fresh(update::find().ok().flatten()));
@@ -184,13 +232,14 @@ impl App {
                     let words = "Could not look for a new version. Check your internet connection.";
                     self.answer(id, r.map(|n| json!(n.map(|n| n.tag))).map_err(|_| words.into()));
                 }
+                Msg::News(new) => self.fresh = new,
                 Msg::Fresh(Some(new)) => self.renew(ctx, new, true),
                 Msg::Fresh(None) => self.power_on(ctx),
                 Msg::Swapped(Ok(())) => {
                     let exe = self.kit.dir.join(update::FILE);
                     let same = self.kit.dir.to_string_lossy().into_owned();
                     let _ = std::process::Command::new(exe).args(["--updated", "--dir", &same]).spawn();
-                    self.settings.stop_on_close = false;
+                    self.leaving = true;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
                 Msg::Swapped(Err(e)) => {
@@ -228,7 +277,7 @@ impl App {
             "settings" => {}
             "set" => {
                 self.settings.auto_update = value["auto_update"].as_bool().unwrap_or(self.settings.auto_update);
-                self.settings.stop_on_close = value["stop_on_close"].as_bool().unwrap_or(self.settings.stop_on_close);
+                self.settings.background = value["background"].as_bool().unwrap_or(self.settings.background);
                 self.settings.save(&self.kit.dir);
             }
             "setup_token" => {
@@ -245,17 +294,12 @@ impl App {
             }
             "look" => return self.work(ctx, move |_| Msg::Found(id, update::find())),
             "update" => {
-                if let Some(new) = self.fresh.clone() {
-                    (self.web, self.up, self.asked_update) = (None, false, true);
-                    self.step = ("Downloading".into(), None);
-                    self.renew(ctx, new, false);
-                }
-                return;
+                return self.update_now(ctx);
             }
             _ => return self.answer(id, Err("Unknown request.".into())),
         }
         let s = &self.settings;
-        self.answer(id, Ok(json!({ "auto_update": s.auto_update, "stop_on_close": s.stop_on_close })));
+        self.answer(id, Ok(json!({ "auto_update": s.auto_update, "background": s.background })));
     }
 
     fn answer(&self, id: u64, r: Result<Value, String>) {
@@ -269,8 +313,9 @@ impl App {
     }
 
     fn show_pages(&mut self, ctx: &egui::Context, frame: &eframe::Frame) {
-        let size = ctx.content_rect().size();
-        let area = Rect { position: LogicalPosition::new(0.0, 0.0).into(), size: LogicalSize::new(size.x as f64, size.y as f64).into() };
+        let top = if self.news().is_some() { strip::HIGH } else { 0.0 };
+        let size = ctx.content_rect().size() - vec2(0.0, top);
+        let area = Rect { position: LogicalPosition::new(0.0, top as f64).into(), size: LogicalSize::new(size.x as f64, size.y as f64).into() };
         if let Some(w) = &self.web {
             if size != self.size {
                 self.size = size;
@@ -320,9 +365,37 @@ impl App {
         }
     }
 
-    fn close_job(&self) {
-        if self.settings.stop_on_close && self.up && self.page == Page::Home {
-            let _ = self.kit.stop();
+    fn closing(&mut self, ctx: &egui::Context) {
+        if self.page != Page::Home || self.leaving || !ctx.input(|i| i.viewport().close_requested()) {
+            return;
+        }
+        ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+        if !self.settings.background || !self.problem.is_empty() {
+            return tray::quit();
+        }
+        tray::hide(self.window);
+        if !self.settings.told {
+            self.settings.told = true;
+            self.settings.save(&self.kit.dir);
+            tray::say_where();
+        }
+    }
+
+    fn rest(&mut self, ctx: &egui::Context) {
+        if self.tuck {
+            if tray::shown(self.window) {
+                self.tuck = false;
+                tray::tuck_away(self.window);
+            } else {
+                ctx.request_repaint();
+            }
+        }
+        let seen = tray::shown(self.window);
+        if seen != self.seen {
+            self.seen = seen;
+            if let Some(w) = &self.web {
+                let _ = w.set_visible(seen);
+            }
         }
     }
 
@@ -497,8 +570,18 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.hear(&ctx);
-        if self.up {
+        if self.up && !self.tuck && tray::shown(self.window) {
             self.show_pages(&ctx, frame);
+        }
+        self.closing(&ctx);
+        self.rest(&ctx);
+        if let Some(tag) = self.news() {
+            let whole = ui.max_rect();
+            let bar = egui::Rect::from_min_size(whole.min, vec2(whole.width(), strip::HIGH));
+            if strip::show(ui, bar, &tag) {
+                self.update_now(&ctx);
+            }
+            ui.advance_cursor_after_rect(bar);
         }
         egui::CentralPanel::default().frame(egui::Frame::new().fill(look::PAGE).inner_margin(egui::Margin::symmetric(32, 24))).show(ui, |ui| {
             egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
@@ -523,7 +606,7 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        self.close_job();
+        tray::gone();
         if self.page == Page::Removed {
             setup::remove_self(&self.kit.dir);
         }
@@ -540,15 +623,17 @@ fn tell(text: String) {
     std::thread::spawn(move || unsafe { MessageBoxW(std::ptr::null_mut(), w(&text).as_ptr(), w("DuckyProbe").as_ptr(), MB_ICONWARNING | MB_SETFOREGROUND) });
 }
 
-fn app_window(dir: &Path) -> windows_sys::Win32::Foundation::HWND {
+fn app_window(dir: &Path, class: Option<&str>) -> HWND {
     use windows_sys::Win32::Foundation::CloseHandle;
     use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW};
     use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowExW, GetWindowThreadProcessId};
     let title: Vec<u16> = "DuckyProbe\0".encode_utf16().collect();
+    let class: Option<Vec<u16>> = class.map(|c| c.encode_utf16().chain([0]).collect());
+    let (class, title) = class.as_ref().map_or((std::ptr::null(), title.as_ptr()), |c| (c.as_ptr(), std::ptr::null()));
     let Ok(ours) = dir.join("DuckyProbe.exe").canonicalize() else { return std::ptr::null_mut() };
     let mut window = std::ptr::null_mut();
     loop {
-        window = unsafe { FindWindowExW(std::ptr::null_mut(), window, std::ptr::null(), title.as_ptr()) };
+        window = unsafe { FindWindowExW(std::ptr::null_mut(), window, class, title) };
         if window.is_null() {
             return window;
         }
@@ -569,13 +654,13 @@ fn app_window(dir: &Path) -> windows_sys::Win32::Foundation::HWND {
 }
 
 fn close_other_window(dir: &Path) {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
+    use windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW;
     for _ in 0..30 {
-        let window = app_window(dir);
+        let window = app_window(dir, Some(tray::CLASS));
         if window.is_null() {
             return;
         }
-        unsafe { PostMessageW(window, WM_CLOSE, 0, 0) };
+        unsafe { PostMessageW(window, tray::QUIT, 1, 0) };
         std::thread::sleep(Duration::from_millis(500));
     }
 }
@@ -584,26 +669,23 @@ fn already_open(dir: &Path) -> bool {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
     use windows_sys::Win32::System::Threading::CreateMutexW;
-    use windows_sys::Win32::UI::WindowsAndMessaging::{SW_RESTORE, SetForegroundWindow, ShowWindow};
     let name = format!("Local\\DuckyProbe-{}", dir.to_string_lossy().to_lowercase().replace('\\', "/"));
     let w = |s: &str| -> Vec<u16> { std::ffi::OsStr::new(s).encode_wide().chain([0]).collect() };
-    for _ in 0..12 {
+    let (updated, quiet) = (asked_for("--updated"), asked_for("--background"));
+    for turn in 0..120 {
         let h = unsafe { CreateMutexW(std::ptr::null(), 0, w(&name).as_ptr()) };
         if unsafe { GetLastError() } != ERROR_ALREADY_EXISTS {
             return false;
         }
         unsafe { windows_sys::Win32::Foundation::CloseHandle(h) };
-        if std::env::args().all(|a| a != "--updated") {
-            break;
+        let window = app_window(dir, None);
+        if !window.is_null() && (!updated || turn > 11) {
+            if !quiet {
+                tray::bring(window);
+            }
+            return true;
         }
         std::thread::sleep(Duration::from_millis(500));
-    }
-    unsafe {
-        let window = app_window(dir);
-        if !window.is_null() {
-            ShowWindow(window, SW_RESTORE);
-            SetForegroundWindow(window);
-        }
     }
     true
 }
@@ -624,15 +706,23 @@ fn main() -> eframe::Result {
     if page == Page::Home && already_open(&dir) {
         return Ok(());
     }
+    if page == Page::Install
+        && let Some(exe) = setup::installed(&dir, update::MINE)
+        && std::process::Command::new(exe).spawn().is_ok()
+    {
+        return Ok(());
+    }
     let title = match page {
         Page::Install => "Install DuckyProbe",
         Page::Remove => "Remove DuckyProbe",
         _ => "DuckyProbe",
     };
     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/logo.png")).unwrap_or_default();
+    let quiet = page == Page::Home && asked_for("--background");
+    let viewport = egui::ViewportBuilder::default().with_title(title).with_icon(icon).with_inner_size(if page == Page::Home { [1560.0, 920.0] } else { [640.0, 620.0] }).with_min_inner_size([520.0, 480.0]);
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_title(title).with_icon(icon).with_inner_size(if page == Page::Home { [1560.0, 920.0] } else { [640.0, 620.0] }).with_min_inner_size([520.0, 480.0]),
-        centered: true,
+        viewport: if quiet { viewport.with_position([-20000.0, -20000.0]).with_active(false) } else { viewport },
+        centered: !quiet,
         persist_window: false,
         ..Default::default()
     };
