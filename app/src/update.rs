@@ -73,8 +73,16 @@ pub fn fetch(new: &New, dir: &Path, say: &dyn Fn(&str, Option<f32>)) -> Result<(
     swap(&all, dir)
 }
 
+static SWAPPING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+pub fn exit() -> ! {
+    let _busy = SWAPPING.lock();
+    std::process::exit(0)
+}
+
 pub fn swap(new: &[u8], dir: &Path) -> Result<(), String> {
     let (exe, part, old) = (dir.join(FILE), dir.join("DuckyProbe.new"), dir.join("DuckyProbe.old"));
+    let _busy = SWAPPING.lock();
     std::fs::write(&part, new).map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(&old);
     if exe.exists() {

@@ -136,7 +136,7 @@ pub fn remove(kit: &Kit, data_too: bool) -> Result<(), String> {
         let _ = std::fs::remove_file(l);
     }
     unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, wide(UNINSTALL).as_ptr()) };
-    let own = ["files.txt", "version.txt", "settings.json", "install.log", "DuckyProbe.old", "DuckyProbe.new"];
+    let own = ["files.txt", "version.txt", "settings.json", "install.log", ".env", "DuckyProbe.old", "DuckyProbe.new"];
     let files = listed(dir);
     let pages = dir.join("web");
     for _ in 0..10 {

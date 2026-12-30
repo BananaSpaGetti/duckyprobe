@@ -16,4 +16,13 @@
       else bad?.(new Error(value))
     },
   }
+  let dark = null
+  const look = () => {
+    const now = document.documentElement.classList.contains("dark")
+    if (now !== dark) window.duckyprobe.call("theme", (dark = now)).catch(() => {})
+  }
+  document.addEventListener("DOMContentLoaded", () => {
+    look()
+    new MutationObserver(look).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] })
+  })
 })()

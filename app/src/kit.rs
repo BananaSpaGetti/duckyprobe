@@ -17,12 +17,13 @@ pub struct Settings {
     pub auto_update: bool,
     pub background: bool,
     pub told: bool,
+    pub dark: bool,
     pub port: u16,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { auto_update: true, background: true, told: false, port: 8790 }
+        Settings { auto_update: true, background: true, told: false, dark: false, port: 8790 }
     }
 }
 
@@ -79,6 +80,16 @@ fn tail(text: &str) -> String {
     lines[lines.len().saturating_sub(4)..].join("\n")
 }
 
+const NETS: [&str; 7] = ["172.31.79", "172.29.79", "172.27.79", "10.79.31", "10.179.31", "192.168.179", "192.168.231"];
+
+fn net_in(text: &str) -> &str {
+    text.lines().find_map(|l| l.trim().strip_prefix("LAB_NET=")).filter(|n| !n.is_empty()).unwrap_or(NETS[0])
+}
+
+fn with_net(text: &str, net: &str) -> String {
+    text.lines().filter(|l| !l.trim().starts_with("LAB_NET=")).map(|l| format!("{l}\n")).collect::<String>() + &format!("LAB_NET={net}\n")
+}
+
 impl Kit {
     pub fn docker<S: AsRef<OsStr>>(&self, args: &[S]) -> Out {
         let Some(exe) = docker_exe() else { return Out { ok: false, text: "Docker Desktop is not installed.".into() } };
@@ -97,10 +108,28 @@ impl Kit {
         self.docker(&self.with_compose(args))
     }
 
-    pub fn practice(&self) -> Result<String, String> {
-        let text = std::fs::read_to_string(self.dir.join("compose.yml")).map_err(|e| e.to_string())?;
-        let host = text.lines().find_map(|l| l.trim().strip_prefix("SHOP_V4:")).map(|h| h.trim().trim_matches(['"', '\''])).ok_or("There is no practice shop.")?;
-        Ok(format!("http://{host}:8080/"))
+    fn env_text(&self) -> String {
+        std::fs::read_to_string(self.dir.join(".env")).unwrap_or_default()
+    }
+
+    pub fn practice(&self) -> String {
+        format!("http://{}.10:8080/", net_in(&self.env_text()))
+    }
+
+    fn up(&self) -> Result<(), String> {
+        let mut up = self.compose(&["up", "-d"]);
+        for net in NETS {
+            if up.ok || !up.text.contains("Pool overlaps") {
+                break;
+            }
+            std::fs::write(self.dir.join(".env"), with_net(&self.env_text(), net)).map_err(|e| e.to_string())?;
+            up = self.compose(&["up", "-d"]);
+        }
+        match up.ok {
+            true => Ok(()),
+            false if up.text.contains("Pool overlaps") => Err("Other Docker projects use every network address DuckyProbe can take. Remove Docker networks you no longer need, then try again.".into()),
+            false => Err(tail(&up.text)),
+        }
     }
 
     pub fn address(&self) -> String {
@@ -126,7 +155,7 @@ impl Kit {
     pub fn testing(&self) -> bool {
         const ASK: &str = r#"cd /opt/artex && docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select count(*) from tasks where deleted_at is null and not paused and status in ('"'"'created'"'"','"'"'running'"'"')"'"#;
         let r = self.engine(&["sh", "-c", ASK]);
-        !r.ok || r.text.trim() != "0"
+        r.ok && r.text.trim() != "0"
     }
 
     pub fn stop(&self) -> Result<(), String> {
@@ -163,10 +192,7 @@ impl Kit {
         if !self.running() && std::net::TcpListener::bind(("127.0.0.1", self.port)).is_err() {
             return Err(format!("Port {} is used by another program.", self.port));
         }
-        let up = self.compose(&["up", "-d"]);
-        if !up.ok {
-            return Err(tail(&up.text));
-        }
+        self.up()?;
         if !self.reachable() {
             let up = self.compose(&["up", "-d", "--force-recreate"]);
             if !up.ok {
@@ -308,6 +334,19 @@ impl Progress {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_network_number_keeps_the_other_lines() {
+        assert_eq!(net_in(""), "172.31.79");
+        assert_eq!(net_in("LAB_NET=\n"), "172.31.79");
+        let first = with_net("KIT_NAME=x", "172.29.79");
+        assert_eq!(first, "KIT_NAME=x\nLAB_NET=172.29.79\n");
+        let second = with_net(&first, "10.79.31");
+        assert_eq!((second.as_str(), net_in(&second)), ("KIT_NAME=x\nLAB_NET=10.79.31\n", "10.79.31"));
+        let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let file = ["../kit/compose.yml", "../compose.yml"].iter().find_map(|f| std::fs::read_to_string(here.join(f)).ok()).unwrap();
+        assert!(file.contains(&format!("${{LAB_NET:-{}}}.10", NETS[0])));
+    }
 
     #[test]
     fn progress_goes_from_start_to_end() {

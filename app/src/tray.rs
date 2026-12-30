@@ -8,6 +8,7 @@ use windows_sys::Win32::UI::Shell::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 pub const CLASS: &str = "DuckyProbeTray";
+pub const BOX: &str = "DuckyProbe message";
 const CLICKED: u32 = WM_APP + 1;
 pub const QUIT: u32 = WM_APP + 2;
 const NOTICE: u32 = WM_APP + 3;
@@ -117,15 +118,17 @@ fn send(what: u32) {
     }
 }
 
+pub fn sure(question: &str) -> bool {
+    unsafe { MessageBoxW(null_mut(), w(question).as_ptr(), w(BOX).as_ptr(), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_SETFOREGROUND) == IDYES }
+}
+
 fn leave(p: &'static Place) {
     if LEAVING.swap(true, Relaxed) {
         return;
     }
     std::thread::spawn(move || {
         if p.kit.running() && p.kit.testing() {
-            let text = w("A test is not finished. It waits until you open DuckyProbe again.\n\nQuit DuckyProbe?");
-            let answer = unsafe { MessageBoxW(null_mut(), text.as_ptr(), w("DuckyProbe").as_ptr(), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_SETFOREGROUND) };
-            if answer != IDYES {
+            if !sure("A test is not finished. It waits until you open DuckyProbe again.\n\nQuit DuckyProbe?") {
                 LEAVING.store(false, Relaxed);
                 return;
             }
@@ -134,7 +137,7 @@ fn leave(p: &'static Place) {
         hide(p.main as HWND);
         gone();
         let _ = p.kit.stop();
-        std::process::exit(0);
+        crate::update::exit();
     });
 }
 
@@ -166,7 +169,7 @@ unsafe extern "system" fn hear(window: HWND, what: u32, one: WPARAM, two: LPARAM
         },
         QUIT if one == 1 => {
             gone();
-            std::process::exit(0);
+            crate::update::exit();
         }
         QUIT => leave(p),
         NOTICE => put(NIM_MODIFY, "To quit, right-click this icon next to the clock."),
