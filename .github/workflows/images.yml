@@ -44,8 +44,11 @@ jobs:
           [[ "$TAG" =~ ^v[0-9]+(\.[0-9]+\.[0-9]+)?$ ]]
           printf '%s' "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
           image="ghcr.io/bananaspagetti/$NAME:$TAG"
+          cache="type=registry,ref=ghcr.io/bananaspagetti/$NAME:cache"
+          docker buildx create --use --driver docker-container
           if [ "$FILE" = shop ]; then set -- lab; else set -- -f "$RUNNER_TEMP/duckyprobe/$FILE" "$RUNNER_TEMP/duckyprobe"; fi
           docker buildx build --platform linux/amd64 --provenance=false --push --metadata-file meta.json \
+            --cache-from "$cache" --cache-to "$cache,mode=max,image-manifest=true,oci-mediatypes=true" \
             --build-arg ARTEX_VERSION=v0.7.2 \
             --label "org.opencontainers.image.source=$REPO" --label org.opencontainers.image.licenses=AGPL-3.0-only \
             -t "$image" "$@"
