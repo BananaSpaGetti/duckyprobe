@@ -1,5 +1,7 @@
 DuckyProbe: an AI that looks for security weaknesses in your own website
 
+There is now an app that does all of this in one window: DuckyProbe.exe on the release page. This folder is the older way.
+
 How it works
 - The program runs on your PC and tests from your connection.
 - The thinking part (the AI model) runs on your own PC, at an online service you choose with your own key, or on the PC of the person who gave you a key.

@@ -5,15 +5,15 @@
 
 An AI that looks for security weaknesses in your own website.
 
-**[Download duckyprobe.zip](https://github.com/BananaSpaGetti/duckyprobe/releases/latest/download/duckyprobe.zip)** · [How to start](#quick-start) · [How it works](#how-it-works) · [Before you use it](#before-you-use-it)
+**[Download DuckyProbe.exe (v2.1.03 beta)](https://github.com/BananaSpaGetti/duckyprobe/releases/download/v2.1.03/DuckyProbe.exe)** · [How to start](#quick-start) · [How it works](#how-it-works) · [Before you use it](#before-you-use-it)
 </div>
 
 ![Findings page: how serious, where, and the proof](images/app-findings.png)
 
 ## Versions
 
-- **Released (v2.0.00):** the download link above. It works only with an API key from the person who told you about DuckyProbe.
-- **Beta (v2.1.02):** [download it here](https://github.com/BananaSpaGetti/duckyprobe/releases/tag/v2.1.02). It lets you use your own API key or an AI on your own PC, and it can update itself. It is still being tested, so some things may not work yet.
+- **Beta (v2.1.03):** the download link above. It is an app: install it, and everything happens in its own window. It is still being tested, so some things may not work yet.
+- **Released (v2.0.00):** [the older version](https://github.com/BananaSpaGetti/duckyprobe/releases/tag/v2.0.00). It works only with an API key from the person who told you about DuckyProbe.
 
 ## You need
 
@@ -23,24 +23,30 @@ An AI that looks for security weaknesses in your own website.
 
 ## Quick start
 
-![Four steps: start, password and AI, link, results](images/how-to-start.png)
+| | |
+| --- | --- |
+| ![Install window](images/app-install.png) | ![New test window with the website field](images/app-new-test.png) |
+| **Install:** one file, one button | **Test:** type your website, or press Practice shop |
 
-The first start downloads about 3 GB. If that is not possible, it builds the program from source instead, which takes 15-40 minutes. You can close the window; opening `1-start.cmd` again continues.
+1. Open `DuckyProbe.exe` and press **Install**. It downloads about 3 GB. If that is not possible, it builds the program from source instead, which takes 15-40 minutes.
+2. Press **Open DuckyProbe** and choose a password.
+3. In the menu, open **LLM**, press **Create**, and fill in the API key of your AI service or the address of the AI on your PC. Then press **Set as active** on its card.
+4. Open **Tasks**, press **New task**, and type your website. For your first test, press **Practice shop** instead: it is a small shop on your own PC.
 
-When there is a new version, `1-start.cmd` tells you and asks whether to install it. `5-update.cmd` switches automatic updates on or off. When they are off, DuckyProbe does not contact GitHub to look for a new version. You can also update by hand: unzip the new version over the old folder and open `1-start.cmd`. Your tests and findings stay.
+**Windows may say "Windows protected your PC" or "Unknown publisher".** The file has no paid signature. The release page shows its SHA-256, so you can check that you have the right file. To go on, press **More info**, then **Run anyway**.
 
-For your first test, just press Enter when it asks for a link. It then tests a practice shop that runs on your own PC.
+New versions install by themselves if you leave that box ticked. You can change it later in **System Settings**. When it is off, DuckyProbe looks for a new version only when you press **Check for updates**. Your tests and findings stay.
 
-If Windows warns you about a `.cmd` file, open it in Notepad first. They are all plain text.
+To remove DuckyProbe, use **Installed apps** in the Windows settings. It asks whether to keep your tests.
 
 ## Which AI
 
-The first start asks for one API key and finds out by itself which service it is for. No key? Press Enter to use an AI on your own PC. `4-key.cmd` changes it later.
+You choose the AI in the **LLM** menu, and you can change it there at any time.
 
 | | An AI on your PC | An online AI, with your own key | A key from the person who told you about DuckyProbe |
 | --- | --- | --- | --- |
 | **Works with** | Ollama, LM Studio, llama-server, or another server that works like OpenAI | OpenRouter, OpenAI, Anthropic, Google Gemini, or another service that works like OpenAI | That person's AI only |
-| **You type** | Its port, the context size and the model | The key and the model name | The key |
+| **You type** | Its address, for example `http://127.0.0.1:11434/v1`, and the model | The key and the model name | The address and the key that person gave you |
 | **Who receives what the AI reads** | Nobody. It stays on your PC. | The service you chose. Nothing goes to the maker of DuckyProbe. | That person's PC, where it is stored |
 | **Cost** | None, but it needs a strong graphics card | The service may charge you | Ask that person |
 
@@ -79,7 +85,6 @@ The pictures on this page show a real test of the practice shop that comes with 
 - **Only test your own site, or one whose owner has given you written permission.** Attacking other people's sites is illegal, and the IP address they see is yours.
 - Everything the AI reads is sent to whoever runs the AI, including site names, pages and any passwords found during a test. An AI on your PC keeps it there. With your own key, that is the service you chose. With a key from the person who told you about DuckyProbe, that is their PC, and it is stored there. Use test accounts, not real passwords.
 - One run may not find everything. No findings does not mean the site is safe.
-- `README.txt` has more details and how to uninstall.
 
 ## Source and licence
 
@@ -122,8 +127,9 @@ func TaskTargetWaitBound() time.Duration {
 
 | File | What it is for |
 | --- | --- |
-| `1-start.cmd` to `5-update.cmd` | Start, test a site, stop, change the AI, updates |
-| `duckyprobe.ps1` | The script behind the four files above |
+| `DuckyProbe.exe` | The app, on the release page |
+| `app/` | The source of the app |
+| `duckyprobe.ps1`, `1-start.cmd` to `5-update.cmd` | The older way to start it, without the app |
 | `compose.yml`, `box/` | The Docker box and its network rules |
 | `lab/` | The practice shop |
 | `source/` | Full source code and its checksum |
