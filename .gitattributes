@@ -9,3 +9,4 @@ SHA256SUMS text eol=lf
 README.txt text eol=crlf
 .github export-ignore
 box/images.txt text eol=lf
+version.txt text eol=lf

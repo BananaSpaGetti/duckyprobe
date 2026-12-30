@@ -12,26 +12,50 @@ An AI that looks for security weaknesses in your own website.
 
 ## Versions
 
-- **Released (v2):** the download link above. It works only with an AI key from the person who told you about DuckyProbe.
-- **Test version:** the [`own-ai-key-test`](https://github.com/BananaSpaGetti/duckyprobe/tree/own-ai-key-test) branch. It lets you use your own AI key or an AI on your own PC. It is still being tested, so some things may not work yet.
+- **Released (v2.0.00):** the download link above. It works only with an API key from the person who told you about DuckyProbe.
+- **Beta (v2.1.02):** [download it here](https://github.com/BananaSpaGetti/duckyprobe/releases/tag/v2.1.02). It lets you use your own API key or an AI on your own PC, and it can update itself. It is still being tested, so some things may not work yet.
 
 ## You need
 
 - Windows 10/11 and [Docker Desktop](https://www.docker.com/products/docker-desktop/)
 - About 10 GB of free disk space (25 GB if it has to build the program from source)
-- An AI key from the person who told you about DuckyProbe (it does not work without one)
+- An AI: [one on your PC, an online one with your own key, or a key from the person who told you about DuckyProbe](#which-ai)
 
 ## Quick start
 
-![Four steps: start, password and key, link, results](images/first-steps.png)
+![Four steps: start, password and AI, link, results](images/how-to-start.png)
 
-The first start downloads about 2 GB. If that is not possible, it builds the program from source instead, which takes 15-40 minutes. You can close the window; opening `1-start.cmd` again continues.
+The first start downloads about 3 GB. If that is not possible, it builds the program from source instead, which takes 15-40 minutes. You can close the window; opening `1-start.cmd` again continues.
 
-To update, unzip the new version over the old folder and open `1-start.cmd`. Your tests and findings stay.
+When there is a new version, `1-start.cmd` tells you and asks whether to install it. `5-update.cmd` switches automatic updates on or off. When they are off, DuckyProbe does not contact GitHub to look for a new version. You can also update by hand: unzip the new version over the old folder and open `1-start.cmd`. Your tests and findings stay.
 
 For your first test, just press Enter when it asks for a link. It then tests a practice shop that runs on your own PC.
 
 If Windows warns you about a `.cmd` file, open it in Notepad first. They are all plain text.
+
+## Which AI
+
+The first start asks for one API key and finds out by itself which service it is for. No key? Press Enter to use an AI on your own PC. `4-key.cmd` changes it later.
+
+| | An AI on your PC | An online AI, with your own key | A key from the person who told you about DuckyProbe |
+| --- | --- | --- | --- |
+| **Works with** | Ollama, LM Studio, llama-server, or another server that works like OpenAI | OpenRouter, OpenAI, Anthropic, Google Gemini, or another service that works like OpenAI | That person's AI only |
+| **You type** | Its port, the context size and the model | The key and the model name | The key |
+| **Who receives what the AI reads** | Nobody. It stays on your PC. | The service you chose. Nothing goes to the maker of DuckyProbe. | That person's PC, where it is stored |
+| **Cost** | None, but it needs a strong graphics card | The service may charge you | Ask that person |
+
+**Some services refuse this kind of work.** Anthropic, OpenAI and Google may refuse or stop security testing, even on your own site. Anthropic (Cyber Verification Program) and OpenAI (Trusted Access for Cyber) let you ask for approval. In [one published test](https://aimultiple.com/ai-pentesting) from December 2026, filters stopped several models of these three companies, while MiniMax M4, Kimi K3.1 Pro, GLM-5.4, Qwen3.8 Flash and DeepSeek V4.1 Flash finished their runs. Check the rules of the service you pick.
+
+For an AI on your PC:
+
+- Pick a model that can use tools. Of the models small enough for a home PC, Qwen4 35B A3B finished the same published test.
+- Give it a context of at least 64K tokens, better 128K. Ollama uses much less on most PCs: raise the context length in its settings.
+- If you can, let it answer 4 requests at once (in Ollama, `OLLAMA_NUM_PARALLEL=4`). This needs more memory. With fewer, tests are slower.
+
+For an online AI:
+
+- Pick a model that can use tools and can read at least 128K tokens at once.
+- One test can send many requests. If the service lets you set a spending limit, set it first.
 
 ## How it works
 
@@ -53,7 +77,7 @@ The pictures on this page show a real test of the practice shop that comes with 
 ## Before you use it
 
 - **Only test your own site, or one whose owner has given you written permission.** Attacking other people's sites is illegal, and the IP address they see is yours.
-- Everything the AI reads is sent to the key owner's PC and stored there, including site names, pages and any passwords found during a test. Use test accounts, not real passwords.
+- Everything the AI reads is sent to whoever runs the AI, including site names, pages and any passwords found during a test. An AI on your PC keeps it there. With your own key, that is the service you chose. With a key from the person who told you about DuckyProbe, that is their PC, and it is stored there. Use test accounts, not real passwords.
 - One run may not find everything. No findings does not mean the site is safe.
 - `README.txt` has more details and how to uninstall.
 
@@ -98,7 +122,7 @@ func TaskTargetWaitBound() time.Duration {
 
 | File | What it is for |
 | --- | --- |
-| `1-start.cmd` to `4-key.cmd` | Start, test a site, stop, change the key |
+| `1-start.cmd` to `5-update.cmd` | Start, test a site, stop, change the AI, updates |
 | `duckyprobe.ps1` | The script behind the four files above |
 | `compose.yml`, `box/` | The Docker box and its network rules |
 | `lab/` | The practice shop |

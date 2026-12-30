@@ -1,2 +1,2 @@
 @echo off
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0duckyprobe.ps1" key
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0duckyprobe.ps1" key & exit /b
