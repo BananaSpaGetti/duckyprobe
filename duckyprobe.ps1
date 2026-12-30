@@ -217,7 +217,8 @@ function Confirm-Ai($ai) {
       elseif ($code -eq 402) { throw "The account at $($ai.Name) has no credit left. Add credit there, then try again." }
       elseif ($code -ge 400 -and $code -lt 500) { Write-Host "Refused by $($ai.Name) (code $code). $why"; Write-Host 'Check the model name, then try again. The model must be able to use tools.'; $ai.Model = ''; if ($ai.Local) { $ai.Key = '' } }
       elseif ($ai.Local) { throw "The AI on this PC gave no answer (code $code). $why Look at its own window for the reason." }
-      else { throw "Could not reach $($ai.Name) (code $code). Check your internet connection and the address, then try again later." }
+      elseif ($code -ge 500) { throw "$($ai.Name) has a problem or is too busy right now (code $code). $why This is not your key or your internet. Wait a few minutes and try again, or use another model." }
+      else { throw "No answer from $($ai.Name). $($_.Exception.Message) Check your internet connection and the address, then try again." }
       if ([Console]::IsInputRedirected -and -not ($ai.Local -and $code -eq 401)) { throw 'The key was not saved' }
       continue
     }
