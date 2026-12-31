@@ -36,6 +36,7 @@ fi
 
 sh /box/setup.sh
 if ! sh /box/pull.sh; then
+  wget -q -T 15 -O /dev/null 'https://auth.docker.io/token?service=registry.docker.io' || { echo "#0 [connection problem, the download stopped, start again to go on]"; exit 1; }
   echo "#0 [no ready-made program to download, building it from source: 15-40 minutes]"
   docker compose --progress plain --profile build-only build
 fi
