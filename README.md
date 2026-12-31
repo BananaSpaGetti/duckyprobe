@@ -5,15 +5,15 @@
 
 An AI that looks for security weaknesses in your own website.
 
-**[Download DuckyProbe.exe (v2.1.04 beta)](https://github.com/BananaSpaGetti/duckyprobe/releases/download/v2.1.04/DuckyProbe.exe)** · [How to start](#quick-start) · [How it works](#how-it-works) · [Before you use it](#before-you-use-it)
+**[Download DuckyProbe.exe (v2.1.04)](https://github.com/BananaSpaGetti/duckyprobe/releases/download/v2.1.04/DuckyProbe.exe)** · [How to start](#quick-start) · [How it works](#how-it-works) · [Before you use it](#before-you-use-it)
 </div>
 
 ![Findings page: how serious, where, and the proof](images/app-findings.png)
 
 ## Versions
 
-- **Beta (v2.1.04):** the download link above. It is an app: install it, and everything happens in its own window. It is still being tested, so some things may not work yet.
-- **Released (v2.0.00):** [the older version](https://github.com/BananaSpaGetti/duckyprobe/releases/tag/v2.0.00). It works only with an API key from the person who told you about DuckyProbe.
+- **Newest (v2.1.04):** the download link above. It is an app: install it, and everything happens in its own window. It is new, and so far it has been tested on one PC. If something does not work, please [tell us](https://github.com/BananaSpaGetti/duckyprobe/issues). The app itself still shows "v2.1.04 beta": it is the same version.
+- **Older (v2.0.00):** [the older version](https://github.com/BananaSpaGetti/duckyprobe/releases/tag/v2.0.00). It works only with an API key from the person who told you about DuckyProbe.
 
 ## You need
 
