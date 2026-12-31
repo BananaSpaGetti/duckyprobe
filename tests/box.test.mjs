@@ -27,11 +27,10 @@ function box() {
   stub('flock', 'exit 0')
   stub('sleep', 'exit 0')
   stub('unzip', '"/c/Windows/System32/tar.exe" -xf "$(cygpath -w "$2")" -C "$(cygpath -w "$4")"')
-  stub('getent', 'echo "192.168.65.254 STREAM host"')
+  stub('getent', 'case "$2" in host.docker.internal) echo "192.168.65.254 STREAM host" ;; *) exit "${NO_NAMES:-0}" ;; esac')
   stub('iptables', 'exit 0')
   stub('ip6tables', 'exit 0')
   stub('dockerd-entrypoint.sh', 'exit 0')
-  stub('wget', 'exit ${WGET:-0}')
   stub('docker', `case "$*" in
   "image inspect"*) grep -F "$5 " "$HAVE" 2>/dev/null | cut -d' ' -f2; exit 0 ;;
   pull*) n=$(cat "$HAVE.n" 2>/dev/null || echo 0); echo $((n + 1)) > "$HAVE.n"; [ "$n" -ge "\${PULL_FAILS:-0}" ] || { echo "connection reset" >&2; exit 1; } ;;
@@ -125,7 +124,7 @@ test('a short connection problem is tried again', () => {
 test('without internet the installation stops instead of building from source, and goes on later', () => {
   const b = box()
   b.zip({})
-  const r = b.run('install.sh', [], { PULL_FAILS: '99', WGET: '1' })
+  const r = b.run('install.sh', [], { PULL_FAILS: '99', NO_NAMES: '2' })
   assert.notEqual(r.code, 0)
   assert.doesNotMatch(r.log, /build-only/)
   assert.match(r.out.trim().split('\n').at(-1), /^#0 \[connection problem/)
