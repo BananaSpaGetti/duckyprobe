@@ -101,8 +101,8 @@ function Get-Refusal($Err) {
     } catch { }
   }
   $why = ''
-  try { $why = "$(@($text | ConvertFrom-Json)[0].error.message)" } catch { }
-  return @{ Code = $code; Why = $why }
+  try { $why = @($text | ConvertFrom-Json)[0].error; if ($why.message) { $why = $why.message } } catch { }
+  return @{ Code = $code; Why = "$why" }
 }
 
 function Test-KitKey([string]$Key) {
@@ -544,7 +544,10 @@ switch ($Action) {
       intercept_rules = @(@{ enabled = $true; action = 'allow'; kind = $kind; pattern = $u.Host; note = 'confirmed by the user' })
       scope = @(@{ kind = $scope; value = $u.Host; reason = 'confirmed by the user' })
     }
-    $t = Invoke-Api POST '/api/tasks' $body $token
+    try { $t = Invoke-Api POST '/api/tasks' $body $token } catch {
+      $no = (Get-Refusal $_).Why
+      throw "The test did not start: $(if ($no) { $no } else { $_ })"
+    }
     $id = if ($t.id) { $t.id } elseif ($t.task_id) { $t.task_id } else { $t.task.id }
     if (-not $id) { throw 'DuckyProbe did not return a task number' }
     Write-Host "Task $id started on $url, at most 1 hour. See the results at $base"

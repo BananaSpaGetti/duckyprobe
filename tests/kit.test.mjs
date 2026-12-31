@@ -40,8 +40,6 @@ function panel(more = () => undefined) {
     'POST /api/llm/retry-policy': [200, {}],
     'PUT /api/settings': [200, {}],
     'POST /api/tasks': [200, { id: 7 }],
-    'POST /api/tasks/7/scope': [200, {}],
-    'POST /api/tasks/7/control': [200, {}],
   }[at])
 }
 
@@ -184,7 +182,7 @@ test('a taken network address is replaced and the practice shop follows', async 
   const task = web.asked('POST /api/tasks')[0].body
   assert.match(task.goal, /^Target: http:\/\/172\.29\.79\.10:8080\/ only/)
   assert.deepEqual(task.intercept_rules, [{ enabled: true, action: 'allow', kind: 'exact_ip', pattern: '172.29.79.10', note: 'confirmed by the user' }])
-  assert.deepEqual(web.asked('POST /api/tasks/7/scope')[0].body, { kind: 'ip', value: '172.29.79.10', reason: 'confirmed by the user' })
+  assert.deepEqual(task.scope, [{ kind: 'ip', value: '172.29.79.10', reason: 'confirmed by the user' }])
 })
 
 test('own site: only after YES, with its own name as the scope', async () => {
@@ -195,7 +193,7 @@ test('own site: only after YES, with its own name as the scope', async () => {
   assert.match(r.out, /Task 7 started on https:\/\/shop\.example\.com\/a\?b=1, at most 1 hour/)
   r = await k.run('test', { port: web.port, input: ['right password', 'https://ร้าน.example.com/', 'YES'] })
   assert.equal(r.code, 0, r.out)
-  assert.deepEqual(web.asked('POST /api/tasks/7/scope').map((c) => [c.body.kind, c.body.value]), [['subdomain', 'shop.example.com'], ['subdomain', new URL('https://ร้าน.example.com').hostname]])
+  assert.deepEqual(web.asked('POST /api/tasks').map((c) => [c.body.scope[0].kind, c.body.scope[0].value]), [['subdomain', 'shop.example.com'], ['subdomain', new URL('https://ร้าน.example.com').hostname]])
   for (const no of ['yes', '', 'no']) {
     r = await k.run('test', { port: web.port, input: ['right password', 'example.com', no] })
     assert.equal(r.code, 1)
@@ -218,12 +216,12 @@ test('addresses that cannot be tested are refused', async () => {
   assert.match(r.out, /The AI is not set up yet\. Run 1-start\.cmd first/)
 })
 
-test('a task without its limit is paused', async () => {
-  const web = await panel((at) => (at.endsWith('/scope') ? [500, {}] : undefined))
+test('a task whose limit cannot be saved is not reported as started', async () => {
+  const web = await panel((at) => (at === 'POST /api/tasks' ? [400, { error: 'the task was made but not started: no room' }] : undefined))
   const r = await folder().run('test', { port: web.port, input: ['right password', ''] })
   assert.equal(r.code, 1)
-  assert.match(r.out, /Could not set the scope\. Task 7 is paused/)
-  assert.deepEqual(web.asked('POST /api/tasks/7/control')[0].body, { action: 'pause' })
+  assert.match(r.out, /made but not started/)
+  assert.doesNotMatch(r.out, /Task 7 started/)
 })
 
 test('stop says that it stopped, or why not', async () => {
