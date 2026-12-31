@@ -94,7 +94,7 @@ The pictures on this page show a real test of the practice shop that comes with 
 
 DuckyProbe is a modified version (2026) of [ARTEX v0.7.2](https://github.com/BaaRai/ARTEX) by Autumn-27, BaaRai and contributors, under [AGPL-3.0](LICENSE). The full source is in `source/duckyprobe-src.zip`, and its README lists what was changed.
 
-**You may change and share it, but not pass it off as your own.** [NOTICE](NOTICE) says how: keep the credit to BananaSpaGetti and to ARTEX, say what you changed and when, and give your version its own name and logo.
+Copyright (C) 2026 BananaSpaGetti for the parts added or changed for DuckyProbe. **You may use, change and share it, but not pass it off as your own.** [NOTICE](NOTICE) says how: keep the credit to BananaSpaGetti and to ARTEX, say what you changed and when, and give your version its own name and logo.
 
 One of the changes, in full: a command aimed outside the target is refused at once by default instead of waiting for an approval.
 
