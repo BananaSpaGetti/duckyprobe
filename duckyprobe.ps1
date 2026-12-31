@@ -542,12 +542,11 @@ switch ($Action) {
       turbo = $false
       target_gate = $true
       intercept_rules = @(@{ enabled = $true; action = 'allow'; kind = $kind; pattern = $u.Host; note = 'confirmed by the user' })
+      scope = @(@{ kind = $scope; value = $u.Host; reason = 'confirmed by the user' })
     }
     $t = Invoke-Api POST '/api/tasks' $body $token
     $id = if ($t.id) { $t.id } elseif ($t.task_id) { $t.task_id } else { $t.task.id }
     if (-not $id) { throw 'DuckyProbe did not return a task number' }
-    try { Invoke-Api POST "/api/tasks/$id/scope" @{ kind = $scope; value = $u.Host; reason = 'confirmed by the user' } $token | Out-Null }
-    catch { Invoke-Api POST "/api/tasks/$id/control" @{ action = 'pause' } $token | Out-Null; throw "Could not set the scope. Task $id is paused." }
     Write-Host "Task $id started on $url, at most 1 hour. See the results at $base"
     if (-not [Console]::IsInputRedirected) { Start-Process $base }
   }
