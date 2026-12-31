@@ -13,8 +13,8 @@ $versionFile = Join-Path $PSScriptRoot 'version.txt'
 $updateFile = Join-Path $PSScriptRoot 'update.txt'
 $releasesUrl = 'https://api.github.com/repos/BananaSpaGetti/duckyprobe/releases?per_page=20'
 $downloadRoot = 'https://github.com/BananaSpaGetti/duckyprobe/releases/download/'
-$port = if ($env:PANEL_PORT) { $env:PANEL_PORT } elseif (Test-Path $portFile) { "$(Get-Content $portFile -TotalCount 1)".Trim() } else { '8790' }
-if ($port -notmatch '^\d{2,5}$') { throw 'port.txt must hold only a port number, for example 8795' }
+$port = if ($env:PANEL_PORT) { $env:PANEL_PORT } elseif (Test-Path -LiteralPath $portFile) { "$(Get-Content -LiteralPath $portFile -TotalCount 1)".Trim() } else { '8790' }
+if ($port -notmatch '^\d{2,5}$' -or [int]$port -lt 1 -or [int]$port -gt 65535) { throw 'port.txt must hold only a port number, for example 8795' }
 $env:PANEL_PORT = $port
 $base = "http://127.0.0.1:$port"
 $modelUrl = if ($env:MODEL_URL) { $env:MODEL_URL } else { 'https://api.bananaspagetti.dev/v1' }
@@ -30,11 +30,11 @@ $services = @(
 function Invoke-Docker { $ErrorActionPreference = 'Continue'; $out = $null | & docker @args 2>&1 | ForEach-Object { "$_" }; return @{ Ok = ($LASTEXITCODE -eq 0); Out = $out } }
 function Invoke-Box { return Invoke-Docker compose -f $compose exec -T engine @args }
 function Get-LabNet {
-  if (Test-Path $envFile) { foreach ($l in Get-Content $envFile) { if ($l -match '^LAB_NET=([0-9.]+)$') { return $Matches[1] } } }
+  if (Test-Path -LiteralPath $envFile) { foreach ($l in Get-Content -LiteralPath $envFile) { if ($l -match '^LAB_NET=([0-9.]+)$') { return $Matches[1] } } }
   return $labNets[0]
 }
 function Set-LabNet([string]$Net) {
-  $keep = @(if (Test-Path $envFile) { Get-Content $envFile | Where-Object { $_ -notlike 'LAB_NET=*' } })
+  $keep = @(if (Test-Path -LiteralPath $envFile) { Get-Content -LiteralPath $envFile | Where-Object { $_ -notlike 'LAB_NET=*' } })
   [IO.File]::WriteAllText($envFile, ((@($keep) + "LAB_NET=$Net") -join "`n") + "`n")
 }
 function Start-Compose {
@@ -311,20 +311,21 @@ function Start-Box {
   if ((Invoke-Box sh /box/ready.sh).Ok) {
     Assert-Ok (Invoke-Box docker compose up -d --no-build)
   } else {
-    if ((Invoke-Box test -f /opt/artex/.installed).Ok) { Write-Host 'Updating DuckyProbe. Your tests and findings stay.' } else { Write-Host 'First run: installing the program.' }
-    Write-Host 'About 3 GB to download, then a minute of unpacking. You can close this window; opening it again continues.'
+    if ((Invoke-Box test -f /opt/artex/.installed).Ok) { Write-Host 'Updating DuckyProbe. Your tests and findings stay. Only what is new is downloaded.' } else { Write-Host 'First run: installing the program. About 3 GB to download, then a minute of unpacking.' }
+    Write-Host 'You can close this window; opening it again continues.'
     $log = Join-Path $PSScriptRoot 'install.log'
     $ErrorActionPreference = 'Continue'
-    $null | & docker compose -f $compose exec -T engine sh /box/install.sh 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $log | ForEach-Object { if ($_ -match '^#\d+ \[(.+?)\]') { Write-Host "  $($Matches[1])" } }
+    $null | & docker compose -f $compose exec -T engine sh /box/install.sh 2>&1 | ForEach-Object { "$_" } | Tee-Object -LiteralPath $log | ForEach-Object { if ($_ -match '^#\d+ \[(.+?)\]') { Write-Host "  $($Matches[1])" } }
     $code = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
+    if ($code -ne 0 -and (Select-String -LiteralPath $log -SimpleMatch 'the download stopped' -Quiet)) { throw 'The download stopped. Check your internet connection, then start again. What is already downloaded is kept.' }
     if ($code -ne 0) { throw "The installation failed. Send this file to the person who gave you the kit: $log" }
   }
 }
 
 function Get-UpdateMode {
   $m = ''
-  if (Test-Path $updateFile) { $m = "$(Get-Content $updateFile -TotalCount 1)".Trim() }
+  if (Test-Path -LiteralPath $updateFile) { $m = "$(Get-Content -LiteralPath $updateFile -TotalCount 1)".Trim() }
   if ($m -eq 'on' -or $m -eq 'off') { return $m }
   return 'ask'
 }
@@ -336,7 +337,7 @@ function Get-Version([string]$Text) {
   return $null
 }
 
-function Get-MyVersion { if (Test-Path $versionFile) { return "$(Get-Content $versionFile -TotalCount 1)".Trim() }; return '' }
+function Get-MyVersion { if (Test-Path -LiteralPath $versionFile) { return "$(Get-Content -LiteralPath $versionFile -TotalCount 1)".Trim() }; return '' }
 
 function Find-Update {
   $mine = Get-MyVersion
@@ -363,7 +364,7 @@ function Get-Sha([string]$Path) {
 function Install-Update($New) {
   Write-Host "Downloading $($New.Tag) ..."
   $work = Join-Path $PSScriptRoot '.update'
-  if (Test-Path $work) { Remove-Item -LiteralPath $work -Recurse -Force }
+  if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
   New-Item -ItemType Directory $work | Out-Null
   $zip = Join-Path $work 'duckyprobe.zip'
   $ProgressPreference = 'SilentlyContinue'
@@ -374,7 +375,7 @@ function Install-Update($New) {
   [IO.Compression.ZipFile]::ExtractToDirectory($zip, $fresh)
   $from = Join-Path $fresh 'duckyprobe'
   $label = Join-Path $from 'version.txt'
-  if (-not (Test-Path (Join-Path $from 'duckyprobe.ps1')) -or -not (Test-Path $label) -or (Get-Version "$(Get-Content $label -TotalCount 1)".Trim()) -ne $New.Version) { throw 'The downloaded kit is not complete. Nothing was changed.' }
+  if (-not (Test-Path -LiteralPath (Join-Path $from 'duckyprobe.ps1')) -or -not (Test-Path -LiteralPath $label) -or (Get-Version "$(Get-Content -LiteralPath $label -TotalCount 1)".Trim()) -ne $New.Version) { throw 'The downloaded kit is not complete. Nothing was changed.' }
   $old = Join-Path $work 'old'
   $names = @(Get-ChildItem -LiteralPath $from -Recurse -File -Force | ForEach-Object { $_.FullName.Substring($from.Length + 1) } | Sort-Object { $_ -eq 'version.txt' })
   $done = @()
