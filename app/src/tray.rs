@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 BananaSpaGetti
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under section 7: see NOTICE
+
 use crate::kit::Kit;
 use std::ptr::{null, null_mut};
 use std::sync::OnceLock;
@@ -118,6 +122,13 @@ fn send(what: u32) {
     }
 }
 
+#[cfg(test)]
+pub fn sure(question: &str) -> bool {
+    crate::fake::show(question);
+    crate::fake::YES.load(Relaxed)
+}
+
+#[cfg(not(test))]
 pub fn sure(question: &str) -> bool {
     unsafe { MessageBoxW(null_mut(), w(question).as_ptr(), w(BOX).as_ptr(), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_SETFOREGROUND) == IDYES }
 }
@@ -177,4 +188,77 @@ unsafe extern "system" fn hear(window: HWND, what: u32, one: WPARAM, two: LPARAM
         _ => return unsafe { DefWindowProcW(window, what, one, two) },
     }
     0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn words_end_where_they_should() {
+        let mut to = [9u16; 8];
+        fill(&mut to, "กข");
+        assert_eq!(to, [0x0e01, 0x0e02, 0, 9, 9, 9, 9, 9]);
+        assert_eq!(w("a"), [97, 0]);
+        assert_eq!(w(""), [0]);
+    }
+
+    #[test]
+    fn without_an_icon_nothing_is_sent() {
+        assert!(PLACE.get().is_none());
+        say_where();
+        quit();
+        gone();
+        assert!(!LEAVING.load(Relaxed) && !shown(null_mut()));
+        assert_eq!(unsafe { hear(null_mut(), NOTICE, 0, 0) }, 0);
+    }
+
+    #[test]
+    fn a_window_of_another_folder_is_not_closed() {
+        let (mine, other) = (crate::fake::folder("mine"), crate::fake::folder("other"));
+        for d in [&mine, &other] {
+            std::fs::copy(std::env::current_exe().unwrap(), d.join(crate::update::FILE)).unwrap();
+        }
+        let start = |d: &std::path::Path| std::process::Command::new(d.join(crate::update::FILE)).args(["--ignored", "--exact", "tray::tests::a_window_for_the_test_above"]).stdout(std::process::Stdio::null()).spawn().unwrap();
+        let (mut a, mut b) = (start(&mine), start(&other));
+        for d in [&mine, &other] {
+            for turn in 0.. {
+                if !crate::app_window(d, Some(CLASS)).is_null() {
+                    break;
+                }
+                assert!(turn < 100);
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+        }
+        crate::close_other_window(&mine);
+        assert!(crate::app_window(&mine, Some(CLASS)).is_null());
+        assert!(a.wait().unwrap().success());
+        assert!(!crate::app_window(&other, Some(CLASS)).is_null() && b.try_wait().unwrap().is_none());
+        crate::close_other_window(&other);
+        assert!(b.wait().unwrap().success());
+    }
+
+    unsafe extern "system" fn until_quit(window: HWND, what: u32, one: WPARAM, two: LPARAM) -> LRESULT {
+        if what == QUIT && one == 1 {
+            std::process::exit(0);
+        }
+        unsafe { DefWindowProcW(window, what, one, two) }
+    }
+
+    #[test]
+    #[ignore]
+    fn a_window_for_the_test_above() {
+        unsafe {
+            let class = w(CLASS);
+            let c = WNDCLASSW { lpfnWndProc: Some(until_quit), hInstance: GetModuleHandleW(null()), lpszClassName: class.as_ptr(), ..std::mem::zeroed() };
+            RegisterClassW(&c);
+            CreateWindowExW(0, class.as_ptr(), null(), WS_OVERLAPPED, 0, 0, 0, 0, null_mut(), null_mut(), c.hInstance, null());
+            SetTimer(null_mut(), 0, 30_000, None);
+            let mut m = std::mem::zeroed();
+            while GetMessageW(&mut m, null_mut(), 0, 0) > 0 && m.message != WM_TIMER {
+                DispatchMessageW(&m);
+            }
+        }
+        std::process::exit(1);
+    }
 }

@@ -1,0 +1,130 @@
+[
+ {
+  "url": "https://api.github.com/repos/BananaSpaGetti/duckyprobe/releases/504131201",
+  "tag_name": "v2.1.03",
+  "target_commitish": "8882c2ac2ce5b4a16a85955d4833451112350eda",
+  "name": "DuckyProbe v2.1.03 beta: one app to install and open",
+  "draft": false,
+  "prerelease": true,
+  "immutable": false,
+  "published_at": "2026-12-30T15:31:12Z",
+  "assets": [
+   {
+    "name": "DuckyProbe.exe",
+    "content_type": "application/x-msdownload",
+    "state": "uploaded",
+    "size": 16096256,
+    "digest": "sha256:6855e03d440b46d27d8b001f4c36c814883bd33083fccc302c59f91212273d3a",
+    "browser_download_url": "https://github.com/BananaSpaGetti/duckyprobe/releases/download/v2.1.03/DuckyProbe.exe"
+   },
+   {
+    "name": "duckyprobe.zip",
+    "content_type": "application/zip",
+    "state": "uploaded",
+    "size": 13819903,
+    "digest": "sha256:b5f93bac86a87a804266f36e095b62a4994f00106c2226f05dd8dc6fe1170e0e",
+    "browser_download_url": "https://github.com/BananaSpaGetti/duckyprobe/releases/download/v2.1.03/duckyprobe.zip"
+   }
+  ]
+ },
+ {
+  "url": "https://api.github.com/repos/BananaSpaGetti/duckyprobe/releases/503678366",
+  "tag_name": "v2.1.02",
+  "target_commitish": "fb230209bd64cf6b0b526543f58df0e957ef9e1a",
+  "name": "DuckyProbe v2.1.02 beta: updates itself if you want",
+  "draft": false,
+  "prerelease": true,
+  "immutable": false,
+  "published_at": "2026-12-30T09:11:36Z",
+  "assets": [
+   {
+    "name": "duckyprobe.zip",
+    "content_type": "application/zip",
+    "state": "uploaded",
+    "size": 13368576,
+    "digest": "sha256:6d4c00404f0f5e763473ed721b2934972fcf7664daacf3a3b1d7858b568bbea4",
+    "browser_download_url": "https://github.com/BananaSpaGetti/duckyprobe/releases/download/v2.1.02/duckyprobe.zip"
+   }
+  ]
+ },
+ {
+  "url": "https://api.github.com/repos/BananaSpaGetti/duckyprobe/releases/503629428",
+  "tag_name": "v2.1.01",
+  "target_commitish": "2b1bb4f177dd2696b693043256e63ee56a038717",
+  "name": "DuckyProbe v2.1.01 beta: one place for your AI key",
+  "draft": false,
+  "prerelease": true,
+  "immutable": false,
+  "published_at": "2026-12-30T08:25:05Z",
+  "assets": [
+   {
+    "name": "duckyprobe.zip",
+    "content_type": "application/zip",
+    "state": "uploaded",
+    "size": 13355371,
+    "digest": "sha256:2634f539f5a94c0a59bdf79fc12a9ea16527270bed37326e2020c8a072fd542a",
+    "browser_download_url": "https://github.com/BananaSpaGetti/duckyprobe/releases/download/v2.1.01/duckyprobe.zip"
+   }
+  ]
+ },
+ {
+  "url": "https://api.github.com/repos/BananaSpaGetti/duckyprobe/releases/503522342",
+  "tag_name": "v2.1.00",
+  "target_commitish": "daf8388c09b412065cebcee1078baf7b025e8b6d",
+  "name": "DuckyProbe v2.1.00 beta: use your own AI",
+  "draft": false,
+  "prerelease": true,
+  "immutable": false,
+  "published_at": "2026-12-30T06:32:07Z",
+  "assets": [
+   {
+    "name": "duckyprobe.zip",
+    "content_type": "application/zip",
+    "state": "uploaded",
+    "size": 13358028,
+    "digest": "sha256:2e861337523c790495ae3ec15b17cb2004b78d334076de9d5851fd21ab5d9f82",
+    "browser_download_url": "https://github.com/BananaSpaGetti/duckyprobe/releases/download/v2.1.00/duckyprobe.zip"
+   }
+  ]
+ },
+ {
+  "url": "https://api.github.com/repos/BananaSpaGetti/duckyprobe/releases/501981407",
+  "tag_name": "v2.0.00",
+  "target_commitish": "3eb770ce6116b271e3c92ee234bacc9511b36bdf",
+  "name": "DuckyProbe v2.0.00",
+  "draft": false,
+  "prerelease": false,
+  "immutable": false,
+  "published_at": "2026-12-29T06:49:27Z",
+  "assets": [
+   {
+    "name": "duckyprobe.zip",
+    "content_type": "application/zip",
+    "state": "uploaded",
+    "size": 11849595,
+    "digest": "sha256:0d52927bdb99751221177ecaeabc3dd6febeb6866f946905a3e678b632ba12d3",
+    "browser_download_url": "https://github.com/BananaSpaGetti/duckyprobe/releases/download/v2.0.00/duckyprobe.zip"
+   }
+  ]
+ },
+ {
+  "url": "https://api.github.com/repos/BananaSpaGetti/duckyprobe/releases/501098911",
+  "tag_name": "v1.0.00",
+  "target_commitish": "3f1181f1bdde98b3ea9678c0fded7877752d5212",
+  "name": "DuckyProbe v1.0.00",
+  "draft": false,
+  "prerelease": false,
+  "immutable": false,
+  "published_at": "2026-12-28T15:50:00Z",
+  "assets": [
+   {
+    "name": "duckyprobe.zip",
+    "content_type": "application/zip",
+    "state": "uploaded",
+    "size": 11834867,
+    "digest": "sha256:d356cf1c709995c9bfa7cb8597e84c001c0e39ccc68e84a6789936e03c094ab8",
+    "browser_download_url": "https://github.com/BananaSpaGetti/duckyprobe/releases/download/v1.0.00/duckyprobe.zip"
+   }
+  ]
+ }
+]

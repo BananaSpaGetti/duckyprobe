@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 BananaSpaGetti
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under section 7: see NOTICE
+
 use crate::look;
 use eframe::egui::{self, Color32, FontId, Rect, Sense, Ui, pos2, vec2};
 

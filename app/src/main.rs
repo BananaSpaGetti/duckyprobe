@@ -1,5 +1,11 @@
+// SPDX-FileCopyrightText: 2026 BananaSpaGetti
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under section 7: see NOTICE
+
 #![windows_subsystem = "windows"]
 
+#[cfg(test)]
+mod fake;
 mod kit;
 mod look;
 mod meter;
@@ -76,10 +82,14 @@ struct App {
 }
 
 fn port_for(dir: &Path, s: &Settings) -> u16 {
-    let set = std::env::var("PANEL_PORT").ok().or_else(|| std::fs::read_to_string(dir.join("port.txt")).ok());
-    set.and_then(|t| t.trim().parse().ok()).unwrap_or(s.port)
+    let set = std::env::var("PANEL_PORT").ok().or_else(|| std::fs::read(dir.join("port.txt")).ok().map(|b| String::from_utf8_lossy(&b).into_owned()));
+    set.and_then(|t| t.replace(['\0', '\u{feff}', '\u{fffd}'], "").trim().parse().ok()).filter(|p| *p > 0).unwrap_or(s.port)
 }
 
+#[cfg(test)]
+use fake::show as open;
+
+#[cfg(not(test))]
 fn open(what: &str) {
     use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
     let w = |s: &str| -> Vec<u16> { s.encode_utf16().chain([0]).collect() };
@@ -194,7 +204,7 @@ impl App {
     }
 
     fn update_now(&mut self, ctx: &egui::Context) {
-        if let Some(new) = self.fresh.clone() {
+        if let Some(new) = self.fresh.clone().filter(|_| !self.busy) {
             self.problem.clear();
             (self.web, self.up, self.asked_update) = (None, false, true);
             self.step = ("Downloading".into(), None);
@@ -242,7 +252,9 @@ impl App {
                 Msg::Asked(v) => self.asked(ctx, &v),
                 Msg::Answer(id, r) => self.answer(id, r),
                 Msg::Found(id, r) => {
-                    self.fresh = r.as_ref().ok().cloned().flatten();
+                    if let Ok(n) = &r {
+                        self.fresh = n.clone();
+                    }
                     let words = "Could not look for a new version. Check your internet connection.";
                     self.answer(id, r.map(|n| json!(n.map(|n| n.tag))).map_err(|_| words.into()));
                 }
@@ -258,9 +270,18 @@ impl App {
                 Msg::Swapped(Ok(())) => {
                     let exe = self.kit.dir.join(update::FILE);
                     let same = self.kit.dir.to_string_lossy().into_owned();
-                    let _ = std::process::Command::new(exe).args(["--updated", "--dir", &same]).args((!tray::shown(self.window)).then_some("--background")).spawn();
-                    self.leaving = true;
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                    match std::process::Command::new(exe).args(["--updated", "--dir", &same]).args((!tray::shown(self.window)).then_some("--background")).spawn() {
+                        Ok(_) => {
+                            self.leaving = true;
+                            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                        }
+                        Err(e) => {
+                            self.asked_update = false;
+                            let old = if update::put_back(&self.kit.dir) { "The old one was put back." } else { "If DuckyProbe does not open next time, download it again. Your tests stay." };
+                            tell(format!("The update was not installed. Windows did not open the new version. {old} {e}"));
+                            self.power_on(ctx);
+                        }
+                    }
                 }
                 Msg::Swapped(Err(e)) => {
                     if std::mem::take(&mut self.asked_update) {
@@ -322,9 +343,8 @@ impl App {
                 return self.work(ctx, move |_| Msg::Answer(id, panel::open_local_ai(&kit, port).map(|_| Value::Null)));
             }
             "look" => return self.work(ctx, move |_| Msg::Found(id, update::find())),
-            "update" => {
-                return self.update_now(ctx);
-            }
+            "update" if self.fresh.is_none() => return self.answer(id, Err("There is no new version.".into())),
+            "update" => return self.update_now(ctx),
             _ => return self.answer(id, Err("Unknown request.".into())),
         }
         let s = &self.settings;
@@ -525,7 +545,7 @@ impl App {
             ui.image((self.logo.id(), vec2(96.0, 96.0)));
             ui.add_space(10.0);
             look::title(ui, "DuckyProbe is installed");
-            look::soft(ui, "Next time, open it from the desktop or the Start menu.");
+            look::soft(ui, if self.icon { "Next time, open it from the desktop or the Start menu." } else { "Next time, open it from the Start menu." });
         });
         self.foot(ui, |a, ui| {
             if look::go(ui, "Open DuckyProbe", true) {
@@ -652,6 +672,12 @@ impl eframe::App for App {
     }
 }
 
+#[cfg(test)]
+fn tell(text: String) {
+    fake::show(&text);
+}
+
+#[cfg(not(test))]
 fn tell(text: String) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONWARNING, MB_SETFOREGROUND, MessageBoxW};
     let w = |s: &str| -> Vec<u16> { s.encode_utf16().chain([0]).collect() };
@@ -785,4 +811,352 @@ fn main() -> eframe::Result {
         ..Default::default()
     };
     eframe::run_native("DuckyProbe", options, Box::new(move |cc| Ok(Box::new(App::new(cc, dir, page)))))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use eframe::egui::{Event, PointerButton, Pos2, RawInput, Shape, ViewportCommand, ViewportEvent, ViewportId};
+    use std::sync::atomic::Ordering::Relaxed;
+
+    struct Screen {
+        ctx: egui::Context,
+        app: App,
+        frame: eframe::Frame,
+        at: f64,
+        orders: Vec<ViewportCommand>,
+    }
+
+    fn walk(s: &Shape, to: &mut Vec<(String, Pos2)>) {
+        match s {
+            Shape::Text(t) => to.push((t.galley.text().into(), t.visual_bounding_rect().center())),
+            Shape::Vec(v) => v.iter().for_each(|s| walk(s, to)),
+            _ => {}
+        }
+    }
+
+    impl Screen {
+        fn new(dir: &Path, page: Page) -> Screen {
+            let ctx = egui::Context::default();
+            let app = App::new(&eframe::CreationContext::_new_kittest(ctx.clone()), dir.into(), if page == Page::Home { Page::Remove } else { page });
+            let mut s = Screen { ctx, app, frame: eframe::Frame::_new_kittest(), at: 0.0, orders: Vec::new() };
+            s.app.page = page;
+            s.pass(vec![], false);
+            s
+        }
+
+        fn pass(&mut self, events: Vec<Event>, close: bool) -> Vec<(String, Pos2)> {
+            self.at += 0.1;
+            let mut input = RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(640.0, 620.0))), time: Some(self.at), events, ..Default::default() };
+            if close {
+                input.viewports.entry(ViewportId::ROOT).or_default().events.push(ViewportEvent::Close);
+            }
+            let (app, frame) = (&mut self.app, &mut self.frame);
+            let mut out = self.ctx.run_ui(input, |ui| {
+                let ctx = ui.ctx().clone();
+                eframe::App::logic(app, &ctx, frame);
+                eframe::App::ui(app, ui, frame);
+            });
+            out.textures_delta.clear();
+            self.orders = out.viewport_output.values_mut().flat_map(|v| std::mem::take(&mut v.commands)).collect();
+            let mut texts = Vec::new();
+            out.shapes.iter().for_each(|s| walk(&s.shape, &mut texts));
+            texts
+        }
+
+        fn see(&mut self) -> String {
+            self.pass(vec![], false);
+            self.pass(vec![], false).into_iter().map(|t| t.0 + "\n").collect()
+        }
+
+        fn click(&mut self, what: &str) {
+            let all = self.pass(vec![], false);
+            let pos = all.iter().find(|t| t.0 == what).unwrap_or_else(|| panic!("no {what} in {all:?}")).1;
+            self.pass(vec![Event::PointerMoved(pos)], false);
+            let mut orders = Vec::new();
+            for pressed in [true, false] {
+                self.pass(vec![Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Default::default() }], false);
+                orders.append(&mut self.orders);
+            }
+            self.orders = orders;
+        }
+
+        fn until(&mut self, what: &str) -> String {
+            for _ in 0..200 {
+                let text = self.see();
+                if text.contains(what) {
+                    return text;
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            panic!("never saw {what}: {}", self.see());
+        }
+
+        fn wait(&mut self, done: impl Fn(&Screen) -> bool) {
+            for _ in 0..300 {
+                self.see();
+                if done(self) {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            panic!("waited too long: {} {:?}", self.see(), self.app.step);
+        }
+
+        fn hear(&mut self, m: Msg) {
+            self.app.tx.send(m).unwrap();
+            self.pass(vec![], false);
+        }
+
+        fn closes(&self) -> bool {
+            self.orders.contains(&ViewportCommand::Close)
+        }
+    }
+
+    #[test]
+    fn the_port_file_is_read_however_it_was_saved() {
+        let _env = fake::ENV.write().unwrap_or_else(|e| e.into_inner());
+        let d = fake::folder("port");
+        let s = Settings::default();
+        assert_eq!(port_for(&d, &s), 8790);
+        let wide: Vec<u8> = [0xff, 0xfe].into_iter().chain("8795\r\n".encode_utf16().flat_map(u16::to_le_bytes)).collect();
+        for (bytes, port) in [(b"8795".to_vec(), 8795), (b" 8795\r\n".to_vec(), 8795), (b"\xef\xbb\xbf8795\r\n".to_vec(), 8795), (wide, 8795), (b"0".to_vec(), 8790), (b"99999".to_vec(), 8790), (b"abc".to_vec(), 8790), (vec![], 8790)] {
+            std::fs::write(d.join("port.txt"), &bytes).unwrap();
+            assert_eq!(port_for(&d, &s), port, "{bytes:?}");
+        }
+        std::fs::write(d.join("port.txt"), "8795").unwrap();
+        unsafe { std::env::set_var("PANEL_PORT", "8801") };
+        let set = port_for(&d, &s);
+        unsafe { std::env::remove_var("PANEL_PORT") };
+        assert_eq!(set, 8801);
+    }
+
+    #[test]
+    fn only_web_addresses_are_opened() {
+        for a in ["https://a.example/ok", "http://b.example/ok", "file:///c:/x-ok", "calc.exe", "javascript:ok", "ms-settings:ok", ""] {
+            open_outside(a);
+        }
+        assert_eq!((fake::shown("a.example/ok"), fake::shown("b.example/ok")), (1, 1));
+        assert_eq!(fake::shown("x-ok") + fake::shown("calc") + fake::shown("javascript") + fake::shown("ms-settings"), 0);
+    }
+
+    #[test]
+    fn the_install_page_says_what_is_missing() {
+        let d = fake::folder("page");
+        let mut s = Screen::new(&d, Page::Install);
+        let t = s.until("free space");
+        assert!(t.contains("DuckyProbe") && t.contains("Version 2.") && t.contains("Install\n"));
+        s.hear(Msg::Checks(false, 3));
+        let t = s.see();
+        assert!(t.contains("Docker Desktop is missing") && t.contains("Only 3 GB of free space"), "{t}");
+        s.click("Install");
+        assert!(s.app.page == Page::Install && !s.app.busy);
+        s.click("Get Docker Desktop");
+        assert_eq!(fake::shown("docker.com/products/docker-desktop"), 1);
+        s.click("Check again");
+        s.until("Enough free space");
+        s.hear(Msg::Checks(true, 10));
+        assert!(s.see().contains("Docker Desktop is installed\n"));
+        for _ in 0..2 {
+            let (icon, auto) = (s.app.icon, s.app.settings.auto_update);
+            s.click("Put an icon on the desktop");
+            s.click("Install new versions automatically");
+            assert_eq!((s.app.icon, s.app.settings.auto_update), (!icon, !auto));
+        }
+        std::fs::write(d.join(update::FILE), "x").unwrap();
+        s.app.problem = "It went wrong".into();
+        let t = s.see();
+        assert!(t.contains("Install again") && t.contains("It went wrong"));
+        s.click("Cancel");
+        assert!(s.closes());
+    }
+
+    #[test]
+    fn the_steps_of_an_installation_are_shown() {
+        let d = fake::folder("steps");
+        let mut s = Screen::new(&d, Page::Loading);
+        s.app.busy = true;
+        s.hear(Msg::Step("Downloading, 1 / 2".into(), Some(0.5)));
+        let t = s.see();
+        assert!(t.contains("Installing DuckyProbe") && t.contains("Downloading, 1 / 2") && t.contains("50%"), "{t}");
+        s.hear(Msg::Installed(Err("No room".into())));
+        let t = s.see();
+        assert!(t.contains("The installation stopped") && t.contains("No room") && t.contains("Try again") && !s.app.busy);
+        s.app.problem.clear();
+        s.hear(Msg::Installed(Ok(())));
+        assert!(s.see().contains("open it from the desktop or the Start menu"));
+        s.app.icon = false;
+        let t = s.see();
+        assert!(t.contains("open it from the Start menu") && !t.contains("desktop"), "{t}");
+    }
+
+    #[test]
+    fn the_remove_page_says_what_stays() {
+        let d = fake::folder("removing");
+        let mut s = Screen::new(&d, Page::Remove);
+        assert!(s.see().contains("Your tests and findings stay in Docker"));
+        s.click("Also delete my tests and findings, and the 10 GB they use");
+        assert!(s.app.wipe && s.see().contains("They cannot be brought back"));
+        s.app.busy = true;
+        assert!(s.see().contains("Removing"));
+        s.click("Cancel");
+        assert!(!s.closes());
+        s.hear(Msg::Removed(Err("Docker Desktop must be running".into())));
+        assert!(s.see().contains("Docker Desktop must be running") && s.app.page == Page::Remove);
+        s.click("Cancel");
+        assert!(s.closes());
+        s.hear(Msg::Removed(Ok(())));
+        assert!(s.see().contains("DuckyProbe is removed"));
+        s.click("Close");
+        assert!(s.closes());
+    }
+
+    fn panel() -> fake::Web {
+        fake::web(|_, _| fake::page(200, b"{}"))
+    }
+
+    fn home(name: &str, rules: &str, port: u16) -> (fake::Rig, Screen) {
+        let r = fake::docker_at(name, &format!("{rules}\nps -q|0|abc\npsql|0|0\nport engine|0|127.0.0.1:{port}"), port);
+        let mut s = Screen::new(&r.dir, Page::Home);
+        s.app.kit = r.kit.clone();
+        (r, s)
+    }
+
+    #[test]
+    fn a_start_that_fails_can_be_tried_again() {
+        let w = panel();
+        let (r, mut s) = home("again", "compose up -d --no-build|1||no memory|1", w.port);
+        s.app.power_on(&s.ctx.clone());
+        assert!(s.app.busy);
+        let t = s.until("DuckyProbe did not start");
+        assert!(t.contains("no memory"));
+        assert_eq!(std::fs::read_to_string(r.dir.join("version.txt")).unwrap(), update::MINE);
+        s.click("Try again");
+        s.wait(|s| s.app.up);
+        assert!(s.app.up && !s.app.busy && s.app.problem.is_empty());
+        s.app.problem = "This PC cannot show the pages".into();
+        s.click("Open in the browser");
+        assert_eq!(fake::shown(&r.kit.address()), 1);
+    }
+
+    fn next(port: u16, data: &'static [u8]) -> update::New {
+        use sha2::Digest;
+        let file = json!({ "name": update::FILE, "size": data.len(), "digest": format!("sha256:{}", update::hex(&sha2::Sha256::digest(data))), "browser_download_url": format!("http://127.0.0.1:{port}/f") });
+        update::New::of("v9.9.09", &file)
+    }
+
+    #[test]
+    fn an_update_that_windows_blocks_puts_the_old_program_back() {
+        let w = fake::web(|head, _| fake::page(200, if head.contains(" /f ") { b"not a program" } else { b"{}" }));
+        let (r, mut s) = home("blocked", "", w.port);
+        std::fs::write(r.dir.join(update::FILE), "old").unwrap();
+        s.app.up = true;
+        s.hear(Msg::News(Some(next(w.port, b"not a program"))));
+        assert!(s.see().contains("DuckyProbe 9.9.09 is ready"));
+        s.click("Update");
+        s.wait(|s| s.app.leaving || (fake::shown("Windows did not open the new version") == 1 && s.app.up));
+        assert!(!s.app.leaving && s.app.up);
+        assert_eq!(std::fs::read(r.dir.join(update::FILE)).unwrap(), b"old");
+        assert_eq!(fake::shown("The update was not installed. Windows did not open the new version"), 1);
+    }
+
+    #[test]
+    fn a_test_that_runs_is_asked_about_and_not_interrupted() {
+        let w = fake::web(|head, _| fake::page(if head.contains(" /f ") { 404 } else { 200 }, b"{}"));
+        let (r, mut s) = home("open test", "psql|0|1", w.port);
+        s.app.up = true;
+        s.hear(Msg::News(Some(next(w.port, b"new"))));
+        s.click("Update");
+        s.wait(|s| !s.app.offering);
+        assert_eq!(fake::shown("The update interrupts it"), 1);
+        assert!(s.app.up && !s.app.busy);
+        fake::YES.store(true, Relaxed);
+        s.click("Update");
+        s.wait(|s| fake::shown("The update was not installed. The download was refused (code 404).") == 1 && s.app.up);
+        r.rules(&format!("psql|0|1\nps -q|0|abc\nport engine|0|127.0.0.1:{}", w.port));
+        s.app.up = false;
+        let hits = w.hits.load(Relaxed);
+        s.hear(Msg::Fresh(Some(next(w.port, b"new"))));
+        s.wait(|s| s.app.up);
+        assert!(s.app.up && w.hits.load(Relaxed) == hits + 1);
+    }
+
+    #[test]
+    fn a_second_press_on_update_does_nothing() {
+        let w = fake::web(|_, _| {
+            std::thread::sleep(Duration::from_millis(500));
+            fake::page(404, b"")
+        });
+        let (_r, mut s) = home("twice", "", w.port);
+        s.app.up = true;
+        s.hear(Msg::News(Some(next(w.port, b"new"))));
+        for id in [1, 2] {
+            s.app.tx.send(Msg::Asked(json!({ "id": id, "ask": "update" }))).unwrap();
+        }
+        s.see();
+        std::thread::sleep(Duration::from_millis(300));
+        assert_eq!(w.hits.load(Relaxed), 1);
+    }
+
+    #[test]
+    fn the_panel_can_change_the_settings() {
+        let (r, mut s) = home("ask", "", fake::free_port());
+        let ask = |s: &mut Screen, what: &str, value: Value| s.hear(Msg::Asked(json!({ "id": 1, "ask": what, "value": value })));
+        ask(&mut s, "set", json!({ "auto_update": false }));
+        ask(&mut s, "set", json!({ "background": false, "auto_update": "x" }));
+        ask(&mut s, "theme", json!(true));
+        let now = Settings::load(&r.dir);
+        assert!(!now.auto_update && !now.background && now.dark);
+        assert_eq!(s.ctx.theme(), egui::Theme::Dark);
+        ask(&mut s, "theme", Value::Null);
+        assert!(!Settings::load(&r.dir).dark);
+        assert_eq!(s.ctx.theme(), egui::Theme::Light);
+        for (what, value) in [("settings", Value::Null), ("practice", Value::Null), ("local_ai", json!(0)), ("local_ai", json!(70000)), ("local_ai", json!("x")), ("update", Value::Null), ("what", Value::Null), ("", Value::Null)] {
+            ask(&mut s, what, value);
+        }
+        s.app.tx.send(Msg::Asked(json!("odd"))).unwrap();
+        s.see();
+        assert_eq!(r.asked("local-ai.sh"), 0);
+        assert!(!s.app.busy);
+        ask(&mut s, "setup_token", Value::Null);
+        s.wait(|_| r.asked("logs") == 1);
+    }
+
+    #[test]
+    fn a_failed_look_keeps_the_version_that_was_found() {
+        let (_r, mut s) = home("found", "", fake::free_port());
+        s.app.up = true;
+        s.hear(Msg::Found(1, Ok(Some(next(1, b"new")))));
+        assert!(s.see().contains("9.9.09 is ready"));
+        s.hear(Msg::Found(2, Err("offline".into())));
+        assert!(s.see().contains("9.9.09 is ready"));
+        s.hear(Msg::Found(3, Ok(None)));
+        assert!(!s.see().contains("is ready"));
+    }
+
+    #[test]
+    fn closing_the_window_hides_it_and_says_so_once() {
+        let (r, mut s) = home("close", "", fake::free_port());
+        s.app.up = true;
+        s.pass(vec![], true);
+        assert!(s.orders.contains(&ViewportCommand::CancelClose));
+        assert!(Settings::load(&r.dir).told);
+        s.app.leaving = true;
+        s.pass(vec![], true);
+        assert!(!s.orders.contains(&ViewportCommand::CancelClose));
+        let mut s = Screen::new(&r.dir, Page::Install);
+        s.pass(vec![], true);
+        assert!(!s.orders.contains(&ViewportCommand::CancelClose));
+    }
+
+    #[test]
+    fn a_second_start_is_noticed_by_folder() {
+        let (a, b) = (fake::folder("one"), fake::folder("two"));
+        assert!(!already_open(&a) && !already_open(&b));
+        assert!(app_window(&a, None).is_null() && app_window(&a, Some(tray::CLASS)).is_null());
+        std::fs::write(a.join(update::FILE), "x").unwrap();
+        assert!(app_window(&a, None).is_null());
+        close_other_window(&a);
+        assert!(!asked_for("--background"));
+    }
 }

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 BananaSpaGetti
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under section 7: see NOTICE
+
 (() => {
   if (window.top !== window) return
   const waiting = new Map()

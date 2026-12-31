@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 BananaSpaGetti
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under section 7: see NOTICE
+
 use crate::meter::{Sizes, Speed, size};
 use serde::{Deserialize, Serialize};
 use std::ffi::OsStr;
@@ -44,6 +48,7 @@ impl Settings {
 
 pub struct Out {
     pub ok: bool,
+    pub said: String,
     pub text: String,
 }
 
@@ -75,7 +80,7 @@ fn command(exe: &Path) -> Command {
     c
 }
 
-fn tail(text: &str) -> String {
+pub fn tail(text: &str) -> String {
     let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
     lines[lines.len().saturating_sub(4)..].join("\n")
 }
@@ -92,10 +97,13 @@ fn with_net(text: &str, net: &str) -> String {
 
 impl Kit {
     pub fn docker<S: AsRef<OsStr>>(&self, args: &[S]) -> Out {
-        let Some(exe) = docker_exe() else { return Out { ok: false, text: "Docker Desktop is not installed.".into() } };
+        let Some(exe) = docker_exe() else { return Out { ok: false, said: String::new(), text: "Docker Desktop is not installed.".into() } };
         match command(&exe).args(args).env("PANEL_PORT", self.port.to_string()).output() {
-            Ok(o) => Out { ok: o.status.success(), text: format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)) },
-            Err(e) => Out { ok: false, text: e.to_string() },
+            Ok(o) => {
+                let said = String::from_utf8_lossy(&o.stdout).into_owned();
+                Out { ok: o.status.success(), text: format!("{said}{}", String::from_utf8_lossy(&o.stderr)), said }
+            }
+            Err(e) => Out { ok: false, said: String::new(), text: e.to_string() },
         }
     }
 
@@ -144,7 +152,7 @@ impl Kit {
 
     pub fn running(&self) -> bool {
         let r = self.compose(&["ps", "-q", "--status", "running", "engine"]);
-        r.ok && !r.text.trim().is_empty()
+        r.ok && !r.said.trim().is_empty()
     }
 
     fn reachable(&self) -> bool {
@@ -155,7 +163,7 @@ impl Kit {
     pub fn testing(&self) -> bool {
         const ASK: &str = r#"cd /opt/artex && docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select count(*) from tasks where deleted_at is null and not paused and status in ('"'"'created'"'"','"'"'running'"'"')"'"#;
         let r = self.engine(&["sh", "-c", ASK]);
-        r.ok && r.text.trim() != "0"
+        r.ok && r.said.trim() != "0"
     }
 
     pub fn stop(&self) -> Result<(), String> {
@@ -190,7 +198,7 @@ impl Kit {
         self.start_docker(say)?;
         say("Starting DuckyProbe", None);
         if !self.running() && std::net::TcpListener::bind(("127.0.0.1", self.port)).is_err() {
-            return Err(format!("Port {} is used by another program.", self.port));
+            return Err(format!("Port {} is used by another program. Close that program, or write another number, for example 8795, in a new file port.txt in {}. Then close this window and open DuckyProbe again.", self.port, self.dir.display()));
         }
         self.up()?;
         if !self.reachable() {
@@ -211,7 +219,7 @@ impl Kit {
 
     fn received(&self) -> Option<u64> {
         let r = self.engine(&["cat", "/sys/class/net/eth0/statistics/rx_bytes"]);
-        r.text.trim().parse().ok().filter(|_| r.ok)
+        r.said.trim().parse().ok().filter(|_| r.ok)
     }
 
     fn wanted(&self) -> Sizes {
@@ -240,12 +248,13 @@ impl Kit {
         let a = std::thread::spawn(move || BufReader::new(out).lines().map_while(Result::ok).for_each(|l| drop(tx.send(l))));
         let b = std::thread::spawn(move || BufReader::new(err).lines().map_while(Result::ok).for_each(|l| drop(tx2.send(l))));
         let (base, start) = (self.received(), Instant::now());
-        let mut last = start;
+        let (mut last, mut full) = (start, false);
         loop {
             match rx.recv_timeout(Duration::from_secs(1)) {
                 Ok(line) => {
                     let _ = writeln!(log, "{line}");
                     seen.read(&line);
+                    full |= line.contains("no space left on device");
                 }
                 Err(mpsc::RecvTimeoutError::Timeout) => {}
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
@@ -262,6 +271,10 @@ impl Kit {
         let _ = (a.join(), b.join());
         if run.wait().map_err(|e| e.to_string())?.success() {
             Ok(())
+        } else if full {
+            Err("The disk is full. DuckyProbe needs about 10 GB of free space. Make room, then try again.".into())
+        } else if seen.trouble {
+            Err("The download stopped. Check your internet connection. What is already downloaded is kept, so you can try again.".into())
         } else {
             Err(format!("The installation stopped. What is already downloaded is kept, so you can try again. Details: {}", log_path.display()))
         }
@@ -287,7 +300,7 @@ impl Progress {
     }
 
     pub fn read(&mut self, line: &str) {
-        if let Some(text) = line.strip_prefix('#').and_then(|l| l.split_once(" [")).and_then(|(_, t)| t.split(']').next()) {
+        if let Some(text) = line.strip_prefix('#').and_then(|l| l.split_once(" [")).filter(|(n, _)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())).and_then(|(_, t)| t.split(']').next()).filter(|t| !t.is_empty() && *t != "internal") {
             self.layers.clear();
             self.trouble = text.starts_with("connection problem");
             self.pulling = text.starts_with("downloading part") || self.trouble;
@@ -382,5 +395,179 @@ mod tests {
         assert_eq!(p.now(), ("Downloading the new version, 100 MB / 200 MB".into(), Some(0.5)));
         p.sizes = Sizes::default();
         assert_eq!(p.now(), ("Downloading the new version, 100 MB so far".into(), None));
+    }
+
+    use crate::fake;
+    use std::cell::RefCell;
+
+    const WARN: &str = "WARNING: Error loading config file\\n";
+
+    #[test]
+    fn a_warning_of_docker_is_not_an_answer() {
+        let r = fake::docker("warn", &format!("ps -q|0||{WARN}\npsql|0|0\\n|{WARN}\nrx_bytes|0|77\\n|{WARN}\nport engine|0||{WARN}"));
+        assert!(!r.kit.running(), "running");
+        assert!(!r.kit.testing(), "testing");
+        assert_eq!(r.kit.received(), Some(77));
+        assert!(!r.kit.reachable(), "reachable");
+        r.rules(&format!("ps -q|0|abc\\n|{WARN}\npsql|0|2\\n|{WARN}\nport engine|0|127.0.0.1:{}\\n|{WARN}", r.kit.port));
+        assert!(r.kit.running() && r.kit.testing() && r.kit.reachable());
+        r.rules("ps -q|1|abc\npsql|1|2\nrx_bytes|1|5\nport engine|1|x");
+        assert!(!r.kit.running() && !r.kit.testing() && !r.kit.reachable() && r.kit.received().is_none());
+    }
+
+    fn up_rules(port: u16, more: &str) -> String {
+        format!("{more}\nport engine|0|127.0.0.1:{port}\\n")
+    }
+
+    fn started(r: &fake::Rig) -> (Result<(), String>, Vec<String>) {
+        let said = RefCell::new(Vec::new());
+        let end = r.kit.start(&|t, _| {
+            if said.borrow().last().is_none_or(|l| l != t) {
+                said.borrow_mut().push(t.to_string())
+            }
+        });
+        (end, said.into_inner())
+    }
+
+    #[test]
+    fn a_start_of_what_is_installed_only_starts_it() {
+        let r = fake::docker("start", "");
+        r.rules(&up_rules(r.kit.port, "exec -T engine docker info|1|||2"));
+        assert_eq!(started(&r), (Ok(()), vec!["Starting DuckyProbe".to_string()]));
+        assert_eq!((r.asked("compose up -d --no-build"), r.asked("install.sh"), r.asked("--force-recreate"), r.asked("engine docker info")), (1, 0, 0, 3));
+        assert!(r.log().iter().filter(|l| l.starts_with("compose")).all(|l| l.contains(r.dir.join("compose.yml").to_str().unwrap())));
+        r.rules(&up_rules(r.kit.port, "compose up -d --no-build|1|one\\ntwo\\n\\nthree\\nfour\\nfive\\n"));
+        assert_eq!(started(&r).0, Err("two\nthree\nfour\nfive".into()));
+    }
+
+    #[test]
+    fn a_box_without_its_address_is_made_again() {
+        let r = fake::docker("lost", "port engine|0|");
+        assert!(started(&r).0.is_ok());
+        assert_eq!(r.asked("up -d --force-recreate"), 1);
+        r.rules("port engine|0|\n--force-recreate|1||broken");
+        assert_eq!(started(&r).0, Err("broken".into()));
+    }
+
+    #[test]
+    fn a_port_in_use_is_said_with_the_way_out() {
+        let hold = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let r = fake::docker_at("port", "", hold.local_addr().unwrap().port());
+        let e = started(&r).0.unwrap_err();
+        assert!(e.contains(&format!("Port {} is used by another program", r.kit.port)) && e.contains("port.txt") && e.contains(r.dir.to_str().unwrap()), "{e}");
+        assert_eq!(r.asked("up -d"), 0);
+        r.rules(&up_rules(r.kit.port, "ps -q|0|abc"));
+        assert_eq!(started(&r).0, Ok(()));
+    }
+
+    #[test]
+    fn a_taken_network_address_is_replaced_by_a_free_one() {
+        let r = fake::docker("nets", "");
+        std::fs::write(r.dir.join(".env"), "KIT_NAME=x\n").unwrap();
+        r.rules(&up_rules(r.kit.port, "up -d|1||invalid pool request: Pool overlaps with other one|3"));
+        assert_eq!(started(&r).0, Ok(()));
+        assert_eq!(std::fs::read_to_string(r.dir.join(".env")).unwrap(), format!("KIT_NAME=x\nLAB_NET={}\n", NETS[2]));
+        assert_eq!(r.kit.practice(), format!("http://{}.10:8080/", NETS[2]));
+        r.rules("up -d|1||Pool overlaps with other one");
+        assert!(started(&r).0.unwrap_err().contains("every network address"));
+        r.rules("up -d|1||no such image");
+        assert_eq!(started(&r).0, Err("no such image".into()));
+    }
+
+    #[test]
+    fn a_first_start_installs_and_a_failed_one_says_why() {
+        let r = fake::docker("install", "");
+        let more = |end: &str| up_rules(r.kit.port, &format!("ready.sh|1\nrx_bytes|0|5\n{end}"));
+        std::fs::create_dir_all(r.dir.join("box")).unwrap();
+        std::fs::write(r.dir.join("box/images.txt"), "a:local nowhere\nb:local x/b@sha256:77\nodd\n").unwrap();
+        r.rules(&more("image inspect|0|sha256:77\ninstall.sh|0|#0 [downloading part 1 of 4]\\naaaaaaaaaaaa: Pulling fs layer\\n|oops\\n"));
+        let (end, said) = started(&r);
+        assert_eq!(end, Ok(()));
+        assert!(said.contains(&"Preparing the download".to_string()) && said.iter().any(|s| s.starts_with("Downloading")), "{said:?}");
+        let log = std::fs::read_to_string(r.dir.join("install.log")).unwrap();
+        assert!(log.contains("Pulling fs layer") && log.contains("oops"));
+        r.rules(&more("install.sh|1|#0 [downloading part 1 of 4]\\n|boom\\n"));
+        let e = started(&r).0.unwrap_err();
+        assert!(e.contains("you can try again") && e.contains("install.log"), "{e}");
+        r.rules(&more("install.sh|1|#0 [downloading part 1 of 4]\\n|failed to register layer: write /x: no space left on device\\n"));
+        let e = started(&r).0.unwrap_err();
+        assert!(e.contains("disk is full") && e.contains("10 GB"), "{e}");
+        r.rules(&more("install.sh|1|#0 [connection problem, trying again]\\n"));
+        let e = started(&r).0.unwrap_err();
+        assert!(e.contains("internet connection") && e.contains("you can try again"), "{e}");
+    }
+
+    #[test]
+    fn docker_that_is_off_is_started() {
+        let r = fake::docker("off", "info|1||not running");
+        assert_eq!(started(&r).0, Err("Open Docker Desktop yourself, then try again.".into()));
+        let base = PathBuf::from(std::env::var_os("ProgramFiles").unwrap()).join(r"Docker\Docker");
+        let app = base.join("Docker Desktop.exe");
+        std::fs::copy(r"C:\Windows\System32\whoami.exe", &app).unwrap();
+        r.rules(&up_rules(r.kit.port, "info|1||not running|2"));
+        let (end, said) = started(&r);
+        std::fs::remove_file(app).unwrap();
+        assert_eq!((end, said[0].as_str()), (Ok(()), "Starting Docker Desktop"));
+    }
+
+    #[test]
+    fn a_pc_without_docker_is_told_so() {
+        let _env = fake::ENV.write().unwrap_or_else(|e| e.into_inner());
+        let keep: Vec<_> = ["ProgramFiles", "PATH"].map(|k| (k, std::env::var_os(k))).into();
+        let d = fake::folder("none");
+        for (k, _) in &keep {
+            unsafe { std::env::set_var(k, &*d) };
+        }
+        let kit = Kit { dir: d.to_path_buf(), port: 8790 };
+        let got = (docker_exe(), kit.start(&|_, _| {}), kit.running(), kit.testing(), kit.stop());
+        std::fs::write(d.join("docker.exe"), "not a program").unwrap();
+        let (found, odd) = (docker_exe(), kit.compose(&["ps"]));
+        for (k, v) in keep {
+            unsafe { v.map_or_else(|| std::env::remove_var(k), |v| std::env::set_var(k, v)) };
+        }
+        let no = || Err("Docker Desktop is not installed.".to_string());
+        assert_eq!(got, (None, no(), false, false, no()));
+        assert_eq!((found, odd.ok), (Some(d.join("docker.exe")), false));
+        assert!(!odd.text.is_empty());
+    }
+
+    #[test]
+    fn stopping_says_what_went_wrong() {
+        let r = fake::docker("stop", "");
+        assert_eq!(r.kit.stop(), Ok(()));
+        assert_eq!(r.asked("stop -t 40"), 1);
+        r.rules("stop|1||daemon gone");
+        assert_eq!(r.kit.stop(), Err("daemon gone".into()));
+    }
+
+    #[test]
+    fn settings_survive_damage_and_keep_what_is_known() {
+        let d = fake::folder("settings");
+        let read = || Settings::load(&d);
+        assert!(read().auto_update && read().background && !read().told && read().port == 8790);
+        for bad in ["", "{", "[]", "null", "{\"port\":\"x\"}", "{\"port\":70000}"] {
+            std::fs::write(d.join("settings.json"), bad).unwrap();
+            assert!(read().auto_update && read().port == 8790, "{bad}");
+        }
+        std::fs::write(d.join("settings.json"), "{\"auto_update\":false,\"later\":1}").unwrap();
+        assert!(!read().auto_update && read().background);
+        let mine = Settings { dark: true, told: true, port: 9000, ..read() };
+        mine.save(&d);
+        assert!(!read().auto_update && read().dark && read().told && read().port == 9000);
+        assert!(!d.join("settings.json.part").exists());
+        mine.save(&d.join("not there"));
+    }
+
+    #[test]
+    fn building_from_source_shows_its_steps_and_nothing_else() {
+        let mut p = Progress::default();
+        p.read("#0 [no ready-made program to download, building it from source: 15-40 minutes]");
+        for l in ["#1 [internal] load build definition from Dockerfile", "#12 11.52 Get:1 http://deb.debian.org bookworm InRelease [151 kB]", "", "x: y", "#0 [", "#", "# [x]"] {
+            p.read(l);
+            assert_eq!(p.now(), ("No ready-made program to download, building it from source: 15-40 minutes".into(), None), "{l}");
+        }
+        p.read("#12 [worker 3/9] RUN apt-get update");
+        assert_eq!(p.now(), ("Worker 3/9".into(), None));
+        assert_eq!(Progress::default().now(), ("Preparing the download".into(), None));
     }
 }

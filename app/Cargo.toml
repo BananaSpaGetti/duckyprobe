@@ -1,6 +1,6 @@
 [package]
 name = "duckyprobe-app"
-version = "2.1.3"
+version = "2.1.4"
 edition = "2024"
 license = "AGPL-3.0-only"
 

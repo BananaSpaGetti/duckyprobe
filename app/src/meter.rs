@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 BananaSpaGetti
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under section 7: see NOTICE
+
 use crate::net;
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -88,5 +92,29 @@ mod tests {
     #[test]
     fn sizes_read_well() {
         assert_eq!((size(0), size(340_400_000), size(2_900_000_000)), ("0 MB".into(), "340 MB".into(), "2.90 GB".into()));
+    }
+
+    #[test]
+    fn a_wrong_image_name_or_no_answer_gives_no_sizes() {
+        for r in ["", "no-host", "host/no-digest", "127.0.0.1:1/x@sha256:aa"] {
+            assert!(layers(r).is_none(), "{r}");
+        }
+        assert_eq!(Sizes::look_up(&["127.0.0.1:1/x@sha256:aa"]).total(), 0);
+        assert_eq!(Sizes::look_up(&[]).total(), 0);
+        let mut s = Sizes::of(&[("a", 5), ("b", 7)]);
+        s.have("a");
+        s.have("a");
+        s.have("c");
+        assert_eq!(s.total(), 7);
+    }
+
+    #[test]
+    fn speed_after_a_restart_of_the_count_is_not_negative() {
+        let mut s = Speed::default();
+        s.mark(1.0, 9_000_000);
+        s.mark(1.2, 9_500_000);
+        assert_eq!(s.text(), "");
+        s.mark(2.0, 0);
+        assert_eq!(s.text(), " · 0.0 MB/s");
     }
 }
