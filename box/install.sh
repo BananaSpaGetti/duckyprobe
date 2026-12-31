@@ -36,6 +36,7 @@ fi
 
 sh /box/setup.sh
 if ! sh /box/pull.sh; then
+  getent ahostsv4 auth.docker.io > /dev/null || { echo "#0 [connection problem, the download stopped, start again to go on]"; exit 1; }
   echo "#0 [no ready-made program to download, building it from source: 15-40 minutes]"
   docker compose --progress plain --profile build-only build
 fi
