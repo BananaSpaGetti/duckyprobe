@@ -1,4 +1,8 @@
-﻿param([ValidateSet('start','test','key','stop','update')][string]$Action = 'start')
+﻿# SPDX-FileCopyrightText: 2026 BananaSpaGetti
+# SPDX-License-Identifier: AGPL-3.0-only
+# Additional terms under section 7: see NOTICE
+
+param([ValidateSet('start','test','key','stop','update')][string]$Action = 'start')
 
 $ErrorActionPreference = 'Stop'
 trap { Write-Host "$_" -ForegroundColor Red; if (-not [Console]::IsInputRedirected) { Read-Host 'Press Enter to close' | Out-Null }; exit 1 }
