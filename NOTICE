@@ -1,0 +1,30 @@
+DuckyProbe
+https://github.com/BananaSpaGetti/duckyprobe
+
+DuckyProbe is a modified version of ARTEX v0.7.2.
+
+ARTEX: copyright (C) Autumn-27, BaaRai and contributors
+https://github.com/BaaRai/ARTEX
+
+The parts added or changed for DuckyProbe:
+Copyright (C) 2026 BananaSpaGetti
+
+The whole program is licensed under the GNU Affero General Public License,
+version 3. The full text is in the file LICENSE.
+
+
+Additional terms under section 7 of the licence
+
+These terms apply only to the parts added by BananaSpaGetti. They do not
+change the terms of ARTEX or of any other third-party part.
+
+1. Section 7(b): keep this notice, and keep the credit "Based on DuckyProbe by
+   BananaSpaGetti, https://github.com/BananaSpaGetti/duckyprobe", in the source
+   and in the legal notices that the program shows, if it shows any.
+
+2. Section 7(c): do not misrepresent where these parts come from. Mark a
+   modified version clearly as different from the original DuckyProbe.
+
+3. Section 7(e): no rights are granted to use the name "DuckyProbe" or its logo
+   as the name or logo of another product. You may use the name to say truthfully
+   what your version is based on.
