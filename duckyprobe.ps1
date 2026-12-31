@@ -374,6 +374,7 @@ function Install-Update($New) {
   $fresh = Join-Path $work 'new'
   [IO.Compression.ZipFile]::ExtractToDirectory($zip, $fresh)
   $from = Join-Path $fresh 'duckyprobe'
+  if (Test-Path -LiteralPath $from) { $from = @(Get-ChildItem -LiteralPath $fresh -Force | Where-Object { $_.Name -eq 'duckyprobe' })[0].FullName }
   $label = Join-Path $from 'version.txt'
   if (-not (Test-Path -LiteralPath (Join-Path $from 'duckyprobe.ps1')) -or -not (Test-Path -LiteralPath $label) -or (Get-Version "$(Get-Content -LiteralPath $label -TotalCount 1)".Trim()) -ne $New.Version) { throw 'The downloaded kit is not complete. Nothing was changed.' }
   $old = Join-Path $work 'old'

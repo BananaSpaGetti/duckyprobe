@@ -283,3 +283,32 @@ test('each cmd file runs its own step from a folder with spaces and Thai', async
     assert.equal(out.trim(), `step ${step}`, file)
   }
 })
+
+async function script(mock, mockArgs, file, args) {
+  const m = spawn(process.execPath, [join(import.meta.dirname, mock), ...mockArgs])
+  undo.push(() => m.kill())
+  const port = await new Promise((r) => m.stdout.once('data', (d) => r(String(d).trim())))
+  const p = spawn(shell, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(import.meta.dirname, file), ...args, '-Port', port], { stdio: ['ignore', 'pipe', 'pipe'] })
+  let out = ''
+  p.stdout.on('data', (d) => (out += d))
+  p.stderr.on('data', (d) => (out += d))
+  await new Promise((r) => p.on('close', r))
+  m.kill()
+  assert.match(out, /parse errors: 0/)
+  assert.doesNotMatch(out, /FAIL|Exception|CategoryInfo/)
+  return out
+}
+
+test('the questions about the AI and its key', async () => {
+  const out = await script('kit-mock-ai.mjs', [], 'kit-menu.test.ps1', ['-Script', join(kit, 'duckyprobe.ps1')])
+  assert.match(out, /key owner: 9 of 9 right/)
+  assert.equal(out.match(/^PASS/gm).length, 18, out)
+})
+
+test('the update of the kit', async () => {
+  const work = join(folder().top, 'work ทดสอบ')
+  mkdirSync(join(work, 'web'), { recursive: true })
+  const out = await script('kit-update-mock.mjs', [join(work, 'web')], 'kit-update.test.ps1', ['-Kit', kit, '-Work', work])
+  assert.match(out, /failed: 0/)
+  assert.equal(out.match(/^PASS/gm).length, 20, out)
+})
