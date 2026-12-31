@@ -5,7 +5,7 @@
 
 An AI that looks for security weaknesses in your own website.
 
-**[Try the new app (v2.1.03 beta)](https://github.com/BananaSpaGetti/duckyprobe/releases/download/v2.1.03/DuckyProbe.exe)** · **[Download duckyprobe.zip (v2.0.00)](https://github.com/BananaSpaGetti/duckyprobe/releases/latest/download/duckyprobe.zip)**
+**[Try the new app (v2.1.04 beta)](https://github.com/BananaSpaGetti/duckyprobe/releases/download/v2.1.04/DuckyProbe.exe)** · **[Download duckyprobe.zip (v2.0.00)](https://github.com/BananaSpaGetti/duckyprobe/releases/latest/download/duckyprobe.zip)**
 
 [How to start](#quick-start) · [Older version](#older-version-v2000) · [How it works](#how-it-works) · [Before you use it](#before-you-use-it)
 </div>
@@ -14,7 +14,7 @@ An AI that looks for security weaknesses in your own website.
 
 ## Versions
 
-- **Beta (v2.1.03):** `DuckyProbe.exe`. It is an app: install it, and everything happens in its own window. You can use your own API key or an AI on your own PC. It is still being tested, so some things may not work yet. The steps on this page are for this version. Read [what is new](https://github.com/BananaSpaGetti/duckyprobe/releases/tag/v2.1.03) first.
+- **Beta (v2.1.04):** `DuckyProbe.exe`. It is an app: install it, and everything happens in its own window. You can use your own API key or an AI on your own PC. It is still being tested, so some things may not work yet. The steps on this page are for this version. Read [what is new](https://github.com/BananaSpaGetti/duckyprobe/releases/tag/v2.1.04) first.
 - **Released (v2.0.00):** `duckyprobe.zip`. It works only with an API key from the person who told you about DuckyProbe. Its steps are under [Older version](#older-version-v2000).
 
 ## You need
@@ -32,7 +32,7 @@ An AI that looks for security weaknesses in your own website.
 
 1. Open `DuckyProbe.exe` and press **Install**. It downloads about 3 GB. If that is not possible, it builds the program from source instead, which takes 15-40 minutes.
 2. Press **Open DuckyProbe** and choose a password.
-3. In the menu, open **LLM**, press **Create**, and fill in the API key of your AI service or the address of the AI on your PC. Then press **Set as active** on its card.
+3. In the menu, open **LLM**, press **Create**, and fill in the API key of your AI service or the address of the AI on your PC. The first AI is used at once; for a later one, press **Set as active** on its card.
 4. Open **Tasks**, press **New task**, and type your website. For your first test, press **Practice shop** instead: it is a small shop on your own PC.
 
 **Windows may say "Windows protected your PC" or "Unknown publisher".** The file has no paid signature. The release page shows its SHA-256, so you can check that you have the right file. To go on, press **More info**, then **Run anyway**.

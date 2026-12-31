@@ -1,30 +1,41 @@
 DuckyProbe
+Copyright (C) 2026 BananaSpaGetti
 https://github.com/BananaSpaGetti/duckyprobe
 
-DuckyProbe is a modified version of ARTEX v0.7.2.
+DuckyProbe is a modified version (2026) of ARTEX v0.7.2,
+https://github.com/BaaRai/ARTEX, by Autumn-27, BaaRai and contributors, who
+keep the copyright in their parts. The whole program is under the GNU Affero
+General Public License, version 3. See the file LICENSE.
 
-ARTEX: copyright (C) Autumn-27, BaaRai and contributors
-https://github.com/BaaRai/ARTEX
+Additional terms
+----------------
 
-The parts added or changed for DuckyProbe:
-Copyright (C) 2026 BananaSpaGetti
+These terms are added under section 7 of that license. They apply to the
+material that BananaSpaGetti added to ARTEX, and to nothing else. That
+material is listed in the README of the source code under "What is different
+from ARTEX", and is what `git diff` shows against ARTEX v0.7.2. The Windows app
+(`DuckyProbe.exe`, its source in `app/`) and the start-up kit are written by
+BananaSpaGetti, except for the parts named in `app/THIRD-PARTY.txt`.
 
-The whole program is licensed under the GNU Affero General Public License,
-version 3. The full text is in the file LICENSE.
+1. Author credit, section 7(b). Copies and modified versions must keep this
+   file, and must keep this line in the source code, in the documentation and
+   where the program shows its legal notices (the page "About"):
 
+       Based on DuckyProbe by BananaSpaGetti,
+       https://github.com/BananaSpaGetti/duckyprobe
 
-Additional terms under section 7 of the licence
+2. No false origin, section 7(c). You may not present this material, changed
+   or not, as your own original work or as the work of someone else. A
+   modified version must say plainly that it was changed, by whom and when.
 
-These terms apply only to the parts added by BananaSpaGetti. They do not
-change the terms of ARTEX or of any other third-party part.
+3. No use of the author's name for publicity, section 7(d). The name
+   BananaSpaGetti may be used to give the credit above, not to suggest that
+   the author supports or checked your version.
 
-1. Section 7(b): keep this notice, and keep the credit "Based on DuckyProbe by
-   BananaSpaGetti, https://github.com/BananaSpaGetti/duckyprobe", in the source
-   and in the legal notices that the program shows, if it shows any.
+4. Names and logo, section 7(e). No right is given to use the name
+   "DuckyProbe" or the duck logo as the name or logo of another product. A
+   modified version that is published needs its own name and logo. Saying that
+   it is based on DuckyProbe is always allowed.
 
-2. Section 7(c): do not misrepresent where these parts come from. Mark a
-   modified version clearly as different from the original DuckyProbe.
-
-3. Section 7(e): no rights are granted to use the name "DuckyProbe" or its logo
-   as the name or logo of another product. You may use the name to say truthfully
-   what your version is based on.
+You may still use, study, change, share and sell the program under the
+license. You must then pass on the source code and these notices.
