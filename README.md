@@ -5,17 +5,17 @@
 
 An AI that looks for security weaknesses in your own website.
 
-**[Download duckyprobe.zip (v2.0.00)](https://github.com/BananaSpaGetti/duckyprobe/releases/latest/download/duckyprobe.zip)** · **[Try the new app (v2.1.03 beta)](https://github.com/BananaSpaGetti/duckyprobe/releases/download/v2.1.03/DuckyProbe.exe)**
+**[Try the new app (v2.1.03 beta)](https://github.com/BananaSpaGetti/duckyprobe/releases/download/v2.1.03/DuckyProbe.exe)** · **[Download duckyprobe.zip (v2.0.00)](https://github.com/BananaSpaGetti/duckyprobe/releases/latest/download/duckyprobe.zip)**
 
-[How to start](#quick-start) · [How it works](#how-it-works) · [Before you use it](#before-you-use-it)
+[How to start the app](https://github.com/BananaSpaGetti/duckyprobe/tree/app#quick-start) · [How to start the zip](#quick-start) · [How it works](#how-it-works) · [Before you use it](#before-you-use-it)
 </div>
 
 ![Findings page: how serious, where, and the proof](images/app-findings.png)
 
 ## Versions
 
-- **Released (v2.0.00):** `duckyprobe.zip`. It works only with an API key from the person who told you about DuckyProbe. The steps on this page are for this version.
 - **Beta (v2.1.03):** `DuckyProbe.exe`. It is an app: install it, and everything happens in its own window. You can use your own API key or an AI on your own PC. It is still being tested, so some things may not work yet. Read [how to start the app](https://github.com/BananaSpaGetti/duckyprobe/tree/app#quick-start) and [what is new](https://github.com/BananaSpaGetti/duckyprobe/releases/tag/v2.1.03) first.
+- **Released (v2.0.00):** `duckyprobe.zip`. It works only with an API key from the person who told you about DuckyProbe. The steps on this page are for this version.
 
 ## You need
 
