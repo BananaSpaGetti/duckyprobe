@@ -89,6 +89,8 @@ Everything the AI reads is sent to the key owner's PC and stored there.
 
 DuckyProbe is a modified version (2026) of [ARTEX v0.7.2](https://github.com/BaaRai/ARTEX) by Autumn-27, BaaRai and contributors, under [AGPL-3.0](LICENSE). The full source is in `source/duckyprobe-src.zip`, and its README lists what was changed.
 
+Copyright (C) 2026 BananaSpaGetti for the parts added or changed for DuckyProbe. You may use, change and share it under the same licence, but keep the credit and do not present it as your own work: see [NOTICE](NOTICE).
+
 One of the changes, in full: a command aimed outside the target is refused at once by default instead of waiting for an approval.
 
 ![Code of target_wait.go](images/code-example.png)
