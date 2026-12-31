@@ -5,7 +5,7 @@
 
 An AI that looks for security weaknesses in your own website.
 
-**[Try the new app (v2.1.04 beta)](https://github.com/BananaSpaGetti/duckyprobe/releases/download/v2.1.04/DuckyProbe.exe)** · **[Download duckyprobe.zip (v2.0.00)](https://github.com/BananaSpaGetti/duckyprobe/releases/latest/download/duckyprobe.zip)**
+**[Download DuckyProbe.exe (v2.1.04)](https://github.com/BananaSpaGetti/duckyprobe/releases/download/v2.1.04/DuckyProbe.exe)** · [Older version: duckyprobe.zip (v2.0.00)](https://github.com/BananaSpaGetti/duckyprobe/releases/download/v2.0.00/duckyprobe.zip)
 
 [How to start](#quick-start) · [Older version](#older-version-v2000) · [How it works](#how-it-works) · [Before you use it](#before-you-use-it)
 </div>
@@ -14,8 +14,8 @@ An AI that looks for security weaknesses in your own website.
 
 ## Versions
 
-- **Beta (v2.1.04):** `DuckyProbe.exe`. It is an app: install it, and everything happens in its own window. You can use your own API key or an AI on your own PC. It is still being tested, so some things may not work yet. The steps on this page are for this version. Read [what is new](https://github.com/BananaSpaGetti/duckyprobe/releases/tag/v2.1.04) first.
-- **Released (v2.0.00):** `duckyprobe.zip`. It works only with an API key from the person who told you about DuckyProbe. Its steps are under [Older version](#older-version-v2000).
+- **Newest (v2.1.04):** `DuckyProbe.exe`. It is an app: install it, and everything happens in its own window. You can use your own API key or an AI on your own PC. It is new, and so far it has been tested on one PC. If something does not work, please [tell us](https://github.com/BananaSpaGetti/duckyprobe/issues). The app itself still shows "v2.1.04 beta": it is the same version. The steps on this page are for this version. Read [what is new](https://github.com/BananaSpaGetti/duckyprobe/releases/tag/v2.1.04) first.
+- **Older (v2.0.00):** `duckyprobe.zip`. It works only with an API key from the person who told you about DuckyProbe. Its steps are under [Older version](#older-version-v2000).
 
 ## You need
 
