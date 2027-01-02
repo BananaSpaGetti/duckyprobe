@@ -3,37 +3,49 @@
 
 # DuckyProbe
 
-**Offensive security AI.** It attacks your own website step by step and shows you the holes it finds, with the proof.
+**Offensive security AI.** It breaks into your own website, then hands you the proof.
+
+**Attacks on its own. Proves what it finds. Can run entirely on your PC.**
 
 **[Download DuckyProbe.exe (v2.1.04)](https://github.com/BananaSpaGetti/duckyprobe/releases/download/v2.1.04/DuckyProbe.exe)** · [Older version: duckyprobe.zip (v2.0.00)](https://github.com/BananaSpaGetti/duckyprobe/releases/download/v2.0.00/duckyprobe.zip)
 
-[How to start](#quick-start) · [Older version](#older-version-v2000) · [How it works](#how-it-works) · [Before you use it](#before-you-use-it)
+[Start the attack](#quick-start) · [Older version](#older-version-v2000) · [How it stays on target](#how-it-works) · [Read this first](#before-you-use-it)
 </div>
+
+## One run. Four holes.
 
 ![Findings page: how serious, where, and the proof](images/app-findings.png)
 
-## Versions
+Three of them High: an admin login left in a forgotten backup file, other people's orders open to anyone with an account, and server files that anyone can read. All it got was one address and one order: **find the weaknesses.** This is a real run against the practice shop that comes with DuckyProbe. Install it and attack the same shop yourself.
 
-- **Newest (v2.1.04):** `DuckyProbe.exe`. It is an app: install it, and everything happens in its own window. You can use your own API key or an AI on your own PC. It is new, and so far it has been tested on one PC. If something does not work, please [tell us](https://github.com/BananaSpaGetti/duckyprobe/issues). The app itself still shows "v2.1.04 beta": it is the same version. The steps on this page are for this version. Read [what is new](https://github.com/BananaSpaGetti/duckyprobe/releases/tag/v2.1.04) first.
-- **Older (v2.0.00):** `duckyprobe.zip`. It works only with an API key from the person who told you about DuckyProbe. Its steps are under [Older version](#older-version-v2000).
+## It doesn't just say "vulnerable". It proves it.
 
-## You need
+| | |
+| --- | --- |
+| ![One finding with its explanation and proof](images/proof.png) | ![Live session](images/app-session.png) |
+| **Caught:** what is broken, how bad it is, and the proof | **Live:** watch every move it makes, and talk to it while it works |
+| ![Exploration graph](images/app-graph.png) | ![Report](images/app-report.png) |
+| **The trail:** how one small discovery opened the next door | **The report:** copy it, send it, get it fixed |
+
+## What it takes
 
 - Windows 10/11 and [Docker Desktop](https://www.docker.com/products/docker-desktop/)
 - About 10 GB of free disk space (25 GB if it has to build the program from source)
-- An AI: [one on your PC, an online one with your own key, or a key from the person who told you about DuckyProbe](https://github.com/BananaSpaGetti/duckyprobe/tree/app#which-ai)
+- A brain. You choose it: [an AI on your PC, an online one with your own key, or a key from the person who told you about DuckyProbe](https://github.com/BananaSpaGetti/duckyprobe/tree/app#which-ai)
 
-## Quick start
+<a id="quick-start"></a>
+
+## Your first break-in, in 4 steps
 
 | | |
 | --- | --- |
 | ![Install window](images/app-install.png) | ![New test window with the website field](images/app-new-test.png) |
-| **Install:** one file, one button | **Test:** type your website, or press Practice shop |
+| **Arm it:** one file, one button | **Aim it:** type your website, or press Practice shop |
 
 1. Open `DuckyProbe.exe` and press **Install**. It downloads about 3 GB. If that is not possible, it builds the program from source instead, which takes 15-40 minutes.
 2. Press **Open DuckyProbe** and choose a password.
 3. In the menu, open **LLM**, press **Create**, and fill in the API key of your AI service or the address of the AI on your PC. The first AI is used at once; for a later one, press **Set as active** on its card.
-4. Open **Tasks**, press **New task**, and type your website. For your first test, press **Practice shop** instead: it is a small shop on your own PC.
+4. Open **Tasks**, press **New task**, and type your website. No target yet? Press **Practice shop**: a small shop on your own PC, full of holes, yours to break.
 
 **Windows may say "Windows protected your PC" or "Unknown publisher".** The file has no paid signature. The release page shows its SHA-256, so you can check that you have the right file. To go on, press **More info**, then **Run anyway**.
 
@@ -45,28 +57,26 @@ Closing the window does not stop DuckyProbe: it keeps running, with an icon next
 
 To remove DuckyProbe, use **Installed apps** in the Windows settings. It asks whether to keep your tests.
 
-## How it works
+<a id="how-it-works"></a>
+
+## Name one site. It attacks that one only.
 
 ![DuckyProbe runs on your PC, asks the AI model for the next step and tests only the site you named](images/how.png)
 
-A command that names any other host is refused, and the test goes on. Nothing outside your site is contacted unless you approve it on the results page.
+Aggressive, not reckless. A command that names any other host is refused, and the attack goes on. Nothing outside your site is contacted unless you approve it on the results page.
 
-## What you get
+## Which version
 
-The pictures on this page show a real test of the practice shop that comes with DuckyProbe.
+- **Newest (v2.1.04):** `DuckyProbe.exe`. It is an app: install it, and everything happens in its own window. You can use your own API key or an AI on your own PC. It is new, and so far it has been tested on one PC. If something does not work, please [tell us](https://github.com/BananaSpaGetti/duckyprobe/issues). The app itself still shows "v2.1.04 beta": it is the same version. The steps on this page are for this version. Read [what is new](https://github.com/BananaSpaGetti/duckyprobe/releases/tag/v2.1.04) first.
+- **Older (v2.0.00):** `duckyprobe.zip`. It works only with an API key from the person who told you about DuckyProbe. Its steps are under [Older version](#older-version-v2000).
 
-| | |
-| --- | --- |
-| ![One finding with its explanation and proof](images/proof.png) | ![Live session](images/app-session.png) |
-| **Finding:** what is wrong, and the proof | **Sessions:** follow what the AI does, and talk to it |
-| ![Exploration graph](images/app-graph.png) | ![Report](images/app-report.png) |
-| **Graph:** how one discovery led to the next | **Report:** a summary to copy and share |
+<a id="before-you-use-it"></a>
 
-## Before you use it
+## Read this before you attack anything
 
 - **Only test your own site, or one whose owner has given you written permission.** Attacking other people's sites is illegal, and the IP address they see is yours.
 - Everything the AI reads is sent to whoever runs the AI, including site names, pages and any passwords found during a test. An AI on your PC keeps it there. With your own key, that is the service you chose. With a key from the person who told you about DuckyProbe, that is their PC, and it is stored there. Use test accounts, not real passwords.
-- One run may not find everything. No findings does not mean the site is safe.
+- One run may not find everything. Zero findings does not mean you are safe. It means: run it again.
 - For the older version, `README.txt` has more details and how to uninstall.
 
 ## Older version (v2.0.00)
