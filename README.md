@@ -1,9 +1,9 @@
 <div align="center">
-<img src="images/logo.svg" width="96" alt="DuckyProbe logo">
+<img src="images/banner.png" width="100%" alt="DuckyProbe, offensive security AI. Breaks into your own site. Shows you the proof.">
 
 # DuckyProbe
 
-An AI that looks for security weaknesses in your own website.
+**Offensive security AI.** It attacks your own website step by step and shows you the holes it finds, with the proof.
 
 **[Download DuckyProbe.exe (v2.1.04)](https://github.com/BananaSpaGetti/duckyprobe/releases/download/v2.1.04/DuckyProbe.exe)** · [Older version: duckyprobe.zip (v2.0.00)](https://github.com/BananaSpaGetti/duckyprobe/releases/download/v2.0.00/duckyprobe.zip)
 
